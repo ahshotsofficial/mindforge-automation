@@ -1,24 +1,25 @@
 {
   "used_topics": [
-    "Self-Compassion Beats Self-Criticism",
-    "Gratitude's Mechanics",
-    "The Two-Minute Rule",
-    "Fundamental Attribution Error",
-    "Egocentric Bias",
-    "The Ben Franklin Effect",
-    "Hedonic Adaptation",
-    "Time Affluence",
-    "The Midpoint Motivation Spike",
     "Anchoring",
-    "The Effort Heuristic",
-    "Loss Aversion",
-    "Emotional Granularity",
-    "The IKEA Effect",
+    "Revenge Bedtime Procrastination",
     "The Paradox of Choice",
-    "The Zeigarnik Effect",
+    "The IKEA Effect",
+    "Loss Aversion",
+    "The Effort Heuristic",
     "Flow State",
+    "The Midpoint Motivation Spike",
+    "Emotional Granularity",
+    "Self-Compassion Beats Self-Criticism",
+    "Decision Fatigue",
     "Dopamine Detox",
-    "Decision Fatigue"
+    "The Ben Franklin Effect",
+    "Time Affluence",
+    "The Zeigarnik Effect",
+    "Egocentric Bias",
+    "Fundamental Attribution Error",
+    "Gratitude's Mechanics",
+    "Hedonic Adaptation",
+    "The Two-Minute Rule"
   ],
   "history": [
     "2026-11-11",
@@ -39,7 +40,8 @@
     "2026-11-26",
     "2026-11-27",
     "2026-11-28",
-    "2026-11-29"
+    "2026-11-29",
+    "2026-11-30"
   ],
   "topics_by_date": {
     "2026-11-11": "Hedonic Adaptation",
@@ -60,6 +62,7 @@
     "2026-11-26": "The Effort Heuristic",
     "2026-11-27": "The Zeigarnik Effect",
     "2026-11-28": "Emotional Granularity",
-    "2026-11-29": "Loss Aversion"
+    "2026-11-29": "Loss Aversion",
+    "2026-11-30": "Revenge Bedtime Procrastination"
   }
 }

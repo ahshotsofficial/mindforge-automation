@@ -1,0 +1,87 @@
+{
+  "date": "2026-11-30",
+  "channel": "Mindforge",
+  "format": "YouTube Short - 60s, 9:16, stickman animation",
+  "topic": "Revenge Bedtime Procrastination",
+  "truth": "Staying up scrolling is a protest. You're reclaiming the daytime that work stole from you.",
+  "mechanism": "People with low daytime autonomy sacrifice sleep for a sense of free time. The problem isn't night — it's the day.",
+  "titles": [
+    "What Revenge Bedtime Procrastination Actually Is (Most People Get It Wrong)",
+    "This Is Why Revenge Bedtime Procrastination Feels Unstoppable",
+    "The Dark Truth About Revenge Bedtime Procrastination"
+  ],
+  "title": "What Revenge Bedtime Procrastination Actually Is (Most People Get It Wrong)",
+  "hook": "Once you see this, you can't unsee it.",
+  "description": "Revenge Bedtime Procrastination — explained in 60 seconds.\n\nStaying up scrolling is a protest. You're reclaiming the daytime that work stole from you.\n\nWhat actually happens in your brain: People with low daytime autonomy sacrifice sleep for a sense of free time. The problem isn't night — it's the day.\n\nTry it today: Guard 30 minutes of genuinely YOUR time during the day. Your nights stop fighting for it back.\n\nMindforge posts one 60-second psychology explainer every day. Follow so tomorrow's video finds you.\n\n#brainscience, #humanbehavior, #mentalhealth, #mindforge, #mindset, #neuroscience, #psychology, #psychologyfacts, #psychologyshorts, #revengebedtimeprocrastination, #selfimprovement\n\n#revengebedtimeprocrastination #shorts",
+  "tags": [
+    "brainscience",
+    "humanbehavior",
+    "mentalhealth",
+    "mindforge",
+    "mindset",
+    "neuroscience",
+    "psychology",
+    "psychologyfacts",
+    "psychologyshorts",
+    "revengebedtimeprocrastination",
+    "selfimprovement"
+  ],
+  "hashtags": "#brainscience, #humanbehavior, #mentalhealth, #mindforge, #mindset, #neuroscience, #psychology, #psychologyfacts, #psychologyshorts, #revengebedtimeprocrastination, #selfimprovement",
+  "scenes": [
+    {
+      "role": "HOOK",
+      "time": "0:00 - 0:03",
+      "duration": "3s",
+      "visual": "Stickman stares at viewer, blank face. A question mark pulses above his head. Black background, single white stick figure, thick lines.",
+      "overlay": "ONCE YOU SEE THIS, YOU CAN'T UNSEE IT.",
+      "overlay_style": "Large bold, white, center screen. Pop-in animation at 0.2s."
+    },
+    {
+      "role": "SETUP",
+      "time": "0:03 - 0:15",
+      "duration": "12s",
+      "visual": "Stickman says/thinks the common belief. Show a speech bubble: 'You're just bad at discipline at night.' Then a red X strikes through it. Stickman's expression changes to confusion.",
+      "overlay": "YOU'RE JUST BAD AT DISCIPLINE AT NIGHT.  ✗",
+      "overlay_style": "Speech-bubble style text, then red ✗ stamp over it at 0:08."
+    },
+    {
+      "role": "MECHANISM",
+      "time": "0:15 - 0:32",
+      "duration": "17s",
+      "visual": "Split screen: left stickman operates on 'auto' (gear icons spinning above head), right stickman 'sees the loop' (lightbulb). Simple line arrows connect them.",
+      "overlay": "Staying up scrolling is a protest. You're reclaiming\nthe daytime that work stole from you.",
+      "overlay_style": "Lower third, medium bold, white with thin black outline, appears at 0:16."
+    },
+    {
+      "role": "PROOF / CONTRAST",
+      "time": "0:32 - 0:48",
+      "duration": "16s",
+      "visual": "Stickman points at a simple chart/blackboard sketch on the wall (upward line or two contrasting bars). Keep drawing minimal: 2 shapes max.",
+      "overlay": "A 2020 Frontiers in Psychology study:\nlower daytime control and higher evening\nself-regulation failure predicted bedtime procrastination.",
+      "overlay_style": "Side panel text (right of stickman), medium size, yellow highlight bar behind key words."
+    },
+    {
+      "role": "PAYOFF / CTA",
+      "time": "0:48 - 0:60",
+      "duration": "12s",
+      "visual": "Stickman performs the action (use a simple matching prop: phone, pen, shoe, bed). Then he turns to camera, slight nod. Channel name appears.",
+      "overlay": "Guard 30 minutes of genuinely YOUR time during\nthe day. Your nights stop fighting for it\nback.",
+      "overlay_style": "Center screen, bold, white. Then 'MINDFORGE' logo-text fades in bottom center at 0:55."
+    }
+  ],
+  "capcut_notes": [
+    "Canvas: 1080x1920 (9:16). Background: solid black (#000000).",
+    "Stick figure: white (#FFFFFF), round stroke caps, ~14px stroke, no face details except expression changes.",
+    "No voiceover, no music required — but a soft lo-fi loop under 30% volume is allowed.",
+    "One text style set: bold sans (Inter Black / Montserrat ExtraBold), white, 2-3px black outline.",
+    "Total text on screen never exceeds 2 blocks at once. Max ~12 words per overlay.",
+    "Export: 30fps, H.264, bitrate 12-16 Mbps, under 60 seconds for the Shorts feed."
+  ],
+  "narration": [
+    "Once you see this, you can't unsee it.",
+    "You probably believe this: YOU'RE JUST BAD AT DISCIPLINE AT NIGHT. But that's not the full story.",
+    "Staying up scrolling is a protest. You're reclaiming the daytime that work stole from you. Here's what's happening: People with low daytime autonomy sacrifice sleep for a sense of free time. The problem isn't night, it's the day.",
+    "A 2020 Frontiers in Psychology study: lower daytime control and higher evening self-regulation failure predicted bedtime procrastination.",
+    "Guard 30 minutes of genuinely YOUR time during the day. Your nights stop fighting for it back. That's your Mindforge move for today. Follow for tomorrow's."
+  ]
+}
