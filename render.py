@@ -29,6 +29,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+import colorsys
+
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent
@@ -42,6 +44,28 @@ GRAY = (150, 150, 155)
 RED = (229, 57, 53)
 YELLOW = (255, 214, 64)
 DIM = (70, 70, 80)
+
+# Vibrant accent palette. Tuned for a near-black canvas: saturated but kept a
+# touch dusty, so the frame reads "premium neon" rather than over-bright.
+CYAN = (34, 211, 238)
+MAGENTA = (236, 72, 153)
+VIOLET = (167, 139, 250)
+AMBER = (251, 191, 36)
+LIME = (163, 230, 53)
+TEAL = (45, 212, 191)
+ORANGE = (251, 146, 60)
+BLUE = (96, 165, 250)
+NAVY = (17, 19, 28)       # speech-bubble fill (one notch above BG)
+SLATE = (96, 102, 118)    # neutral lines / axes
+
+# Per-scene accent pairs (A, B): one smooth colour identity per story beat.
+SCENE_ACCENTS = [
+    (CYAN, VIOLET),       # HOOK
+    (MAGENTA, ORANGE),    # SETUP
+    (AMBER, CYAN),        # MECHANISM
+    (LIME, CYAN),         # PROOF
+    (VIOLET, MAGENTA),    # PAYOFF
+]
 
 W, H = 1080, 1920
 FPS = 30
@@ -150,6 +174,117 @@ def pulse(t, freq=2.0):
     return (math.sin(t * freq * math.pi * 2) + 1) / 2
 
 
+def lerp_color(a, b, t):
+    """Eased blend between two RGB tuples.
+
+    Interpolates through HSV (hue takes the short arc) instead of raw RGB, so
+    distant hues fade through vivid in-between colours rather than muddy grey.
+    """
+    t = ease(min(max(t, 0.0), 1.0))
+    h1, s1, v1 = colorsys.rgb_to_hsv(*(c / 255.0 for c in a))
+    h2, s2, v2 = colorsys.rgb_to_hsv(*(c / 255.0 for c in b))
+    dh = (h2 - h1) % 1.0
+    if dh > 0.5:
+        dh -= 1.0
+    h = (h1 + dh * t) % 1.0
+    s = s1 + (s2 - s1) * t
+    v = v1 + (v2 - v1) * t
+    r, g, bl = colorsys.hsv_to_rgb(h, s, v)
+    return (int(r * 255 + 0.5), int(g * 255 + 0.5), int(bl * 255 + 0.5))
+
+
+def accent_pair(idx, lt):
+    """Accent pair for scene `idx`, with a 0.6s crossfade from the previous
+    scene so colours glide instead of jumping at scene cuts."""
+    pair = SCENE_ACCENTS[idx % len(SCENE_ACCENTS)]
+    if idx > 0 and lt < 0.6:
+        prev = SCENE_ACCENTS[(idx - 1) % len(SCENE_ACCENTS)]
+        k = lt / 0.6
+        return (lerp_color(prev[0], pair[0], k),
+                lerp_color(prev[1], pair[1], k))
+    return pair
+
+
+# --- soft glow ---------------------------------------------------------------
+# One cached 64x64 radial gradient upscaled per (radius, colour) bucket. No
+# Gaussian blur and no full-frame alpha compose, so per-frame cost stays tiny.
+_GLOW_CACHE = {}
+_GLOW_MAX = 96
+
+
+def _glow_sprite(radius, color):
+    r = max(10, (int(radius) // 6) * 6)
+    col = tuple(min(255, max(0, int(c))) // 12 * 12 for c in color)
+    key = (r, col)
+    spr = _GLOW_CACHE.get(key)
+    if spr is not None:
+        return spr
+    base = 64
+    mask_small = Image.new("L", (base, base), 0)
+    px = mask_small.load()
+    mid = (base - 1) / 2.0
+    for y in range(base):
+        for x in range(base):
+            dist = math.hypot(x - mid, y - mid) / mid
+            if dist < 1.0:
+                px[x, y] = int(255 * (1.0 - dist) ** 2.6)
+    alpha = mask_small.resize((r * 2, r * 2), Image.BICUBIC)
+    spr = (Image.new("RGB", (r * 2, r * 2), col), alpha)
+    if len(_GLOW_CACHE) >= _GLOW_MAX:
+        _GLOW_CACHE.clear()
+    _GLOW_CACHE[key] = spr
+    return spr
+
+
+def glow(img, cx, cy, radius, color):
+    """Soft coloured halo behind an element (safe no-op for tiny/zero radii)."""
+    if img is None or radius <= 0:
+        return
+    fill, alpha = _glow_sprite(radius, color)
+    r = fill.size[0] // 2
+    img.paste(fill, (int(cx) - r, int(cy) - r), alpha)
+
+
+_PROGRESS_STRIP = None
+
+
+def progress_strip(width=None, height=12):
+    """Cached cyan->magenta gradient strip for the timeline bar."""
+    global _PROGRESS_STRIP
+    width = int(W * 0.84) if width is None else width
+    if _PROGRESS_STRIP is None:
+        strip = Image.new("RGB", (width, height))
+        px = strip.load()
+        for x in range(width):
+            col = lerp_color(CYAN, MAGENTA, x / max(1, width - 1))
+            for y in range(height):
+                px[x, y] = col
+        _PROGRESS_STRIP = strip
+    return _PROGRESS_STRIP
+
+
+def _gradient_round_border(d, box, radius, c1, c2, width=8, steps=6):
+    """Fake a gradient border around a rounded rectangle (cheap + smooth)."""
+    x0, y0, x1, y1 = box
+    for i in range(steps):
+        col = lerp_color(c1, c2, i / max(1, steps - 1))
+        inset = i * (width / steps)
+        d.rounded_rectangle(
+            [x0 + inset, y0 + inset, x1 - inset, y1 - inset],
+            radius=max(4, int(radius - inset)), outline=col,
+            width=max(2, int(width / steps) + 1))
+
+
+def _gradient_bar(d, x0, y0, x1, y1, c_top, c_bottom, steps=44):
+    """Filled bar with a vertical colour gradient."""
+    hgt = max(1.0, y1 - y0)
+    for i in range(steps):
+        ya = y0 + hgt * i / steps
+        yb = y0 + hgt * (i + 1) / steps + 1
+        d.rectangle([x0, ya, x1, yb],
+                    fill=lerp_color(c_top, c_bottom, i / max(1, steps - 1)))
+
+
 def scene_window(t, edges=None):
     """Return (start, end, local_t) for the scene containing t."""
     if edges is None:
@@ -163,8 +298,18 @@ def scene_window(t, edges=None):
 # ---------------------------------------------------------------------------
 # Stickman
 # ---------------------------------------------------------------------------
-def draw_stickman(d, cx, cy, s, pose="idle", t=0.0, emotion="neutral", color=WHITE):
-    """cx, cy = head center; s = head radius (scale unit)."""
+def draw_stickman(d, cx, cy, s, pose="idle", t=0.0, emotion="neutral", color=WHITE,
+                  accent=None, accent2=None, img=None):
+    """cx, cy = head center; s = head radius (scale unit).
+
+    With no `accent`, behaviour is the original single-colour stickman. With
+    accents, the body becomes a two-tone gradient, head/limbs pick up vibrant
+    accents and a soft halo sits behind the head - while the face stays white
+    so expressions stay crisp on the dark canvas.
+    """
+    a = accent or color
+    b = accent2 or a
+    face = WHITE if accent else color
     bob = math.sin(t * 2.2) * s * 0.08
     hx, hy = cx, cy + bob
     neck = (hx, hy + s * 1.35)
@@ -180,59 +325,72 @@ def draw_stickman(d, cx, cy, s, pose="idle", t=0.0, emotion="neutral", color=WHI
     else:
         l_leg = (hx - s * 0.75, hip[1] + s * 2.3)
         r_leg = (hx + s * 0.75, hip[1] + s * 2.3)
-    d.line([hip, l_leg], fill=color, width=lw)
-    d.line([hip, r_leg], fill=color, width=lw)
+    leg_col = lerp_color(a, b, 0.35)
+    d.line([hip, l_leg], fill=leg_col, width=lw)
+    d.line([hip, r_leg], fill=leg_col, width=lw)
 
     # arms
+    arm_col = b
     if pose == "point":
-        d.line([shoulder, (hx - s * 1.5, shoulder[1] + s * 1.6)], fill=color, width=lw)
-        d.line([shoulder, (hx + s * 2.6, shoulder[1] - s * 0.1)], fill=color, width=lw)
+        d.line([shoulder, (hx - s * 1.5, shoulder[1] + s * 1.6)], fill=arm_col, width=lw)
+        d.line([shoulder, (hx + s * 2.6, shoulder[1] - s * 0.1)], fill=arm_col, width=lw)
     elif pose == "shrug":
-        d.line([shoulder, (hx - s * 1.6, shoulder[1] - s * 1.1)], fill=color, width=lw)
-        d.line([shoulder, (hx + s * 1.6, shoulder[1] - s * 1.1)], fill=color, width=lw)
+        d.line([shoulder, (hx - s * 1.6, shoulder[1] - s * 1.1)], fill=arm_col, width=lw)
+        d.line([shoulder, (hx + s * 1.6, shoulder[1] - s * 1.1)], fill=arm_col, width=lw)
     elif pose == "think":
-        d.line([shoulder, (hx - s * 1.4, shoulder[1] + s * 1.4)], fill=color, width=lw)
-        d.line([shoulder, (hx + s * 1.2, shoulder[1] - s * 1.5)], fill=color, width=lw)
+        d.line([shoulder, (hx - s * 1.4, shoulder[1] + s * 1.4)], fill=arm_col, width=lw)
+        d.line([shoulder, (hx + s * 1.2, shoulder[1] - s * 1.5)], fill=arm_col, width=lw)
     else:  # idle / walk / wave
-        d.line([shoulder, (hx - s * 1.5, shoulder[1] + s * 1.7)], fill=color, width=lw)
-        d.line([shoulder, (hx + s * 1.5, shoulder[1] + s * 1.7)], fill=color, width=lw)
+        d.line([shoulder, (hx - s * 1.5, shoulder[1] + s * 1.7)], fill=arm_col, width=lw)
+        d.line([shoulder, (hx + s * 1.5, shoulder[1] + s * 1.7)], fill=arm_col, width=lw)
 
-    # body + head
-    d.line([neck, hip], fill=color, width=lw)
-    d.ellipse([hx - s, hy - s, hx + s, hy + s], outline=color, width=lw)
+    # body (three gradient segments) + glowing head
+    for i in range(3):
+        y0 = neck[1] + (hip[1] - neck[1]) * i / 3
+        y1 = neck[1] + (hip[1] - neck[1]) * (i + 1) / 3
+        d.line([(hx, y0), (hx, y1)], fill=lerp_color(a, b, i / 2), width=lw)
+    glow(img, hx, hy, s * 1.9, a)
+    d.ellipse([hx - s, hy - s, hx + s, hy + s],
+              outline=lerp_color(a, WHITE, 0.25), width=lw)
 
-    # face
+    # face (stays white for readability)
     ex, ey = hx + s * 0.35, hy - s * 0.15
     eye = max(2, int(s * 0.14))
     if emotion == "happy":
-        d.line([(hx - s * 0.45, ey - s * 0.25), (hx - s * 0.15, ey - s * 0.35)], fill=color, width=max(2, eye - 1))
-        d.line([(hx - s * 0.15, ey - s * 0.35), (hx + s * 0.15, ey - s * 0.35)], fill=color, width=max(2, eye - 1))
-        d.line([(hx - s * 0.3, ey + s * 0.45), (hx + s * 0.3, ey + s * 0.45)], fill=color, width=max(2, eye - 1))
+        d.line([(hx - s * 0.45, ey - s * 0.25), (hx - s * 0.15, ey - s * 0.35)], fill=face, width=max(2, eye - 1))
+        d.line([(hx - s * 0.15, ey - s * 0.35), (hx + s * 0.15, ey - s * 0.35)], fill=face, width=max(2, eye - 1))
+        d.line([(hx - s * 0.3, ey + s * 0.45), (hx + s * 0.3, ey + s * 0.45)], fill=face, width=max(2, eye - 1))
     else:
-        d.ellipse([ex - s * 0.1, ey - s * 0.1, ex + s * 0.1, ey + s * 0.1], fill=color)
-        d.ellipse([hx - s * 0.1, ey - s * 0.1, hx + s * 0.1, ey + s * 0.1], fill=color)
+        d.ellipse([ex - s * 0.1, ey - s * 0.1, ex + s * 0.1, ey + s * 0.1], fill=face)
+        d.ellipse([hx - s * 0.1, ey - s * 0.1, hx + s * 0.1, ey + s * 0.1], fill=face)
         if emotion == "confused":
-            d.arc([hx - s * 0.35, ey + s * 0.25, hx + s * 0.35, ey + s * 0.75], 20, 160, fill=color, width=max(2, eye - 1))
+            d.arc([hx - s * 0.35, ey + s * 0.25, hx + s * 0.35, ey + s * 0.75], 20, 160, fill=face, width=max(2, eye - 1))
         else:
-            d.line([(hx - s * 0.3, ey + s * 0.45), (hx + s * 0.3, ey + s * 0.45)], fill=color, width=max(2, eye - 1))
+            d.line([(hx - s * 0.3, ey + s * 0.45), (hx + s * 0.3, ey + s * 0.45)], fill=face, width=max(2, eye - 1))
 
 
-def draw_question_mark(d, cx, cy, s, alpha):
-    """Pulsing '?' above the stickman (HOOK scene)."""
+def draw_question_mark(d, cx, cy, s, alpha, img=None):
+    """Pulsing '?' above the stickman (HOOK scene), cyan -> violet cycle."""
     f = get_font(int(s * 3.2 * (0.8 + 0.25 * alpha)))
     tw = text_w(d, "?", f)
-    d.text((cx - tw / 2, cy), "?", font=f, fill=YELLOW, stroke_width=6, stroke_fill=(0, 0, 0))
+    col = lerp_color(CYAN, VIOLET, alpha)
+    glow(img, cx, cy + s * 1.4, s * 2.0, col)
+    d.text((cx - tw / 2, cy), "?", font=f, fill=col,
+           stroke_width=6, stroke_fill=(0, 0, 0))
 
 
-def draw_speech_bubble(d, box, text, scale=1.0):
-    """Rounded speech bubble with tail, pointing left-down."""
+def draw_speech_bubble(d, box, text, scale=1.0, img=None, accents=None):
+    """Rounded speech bubble with gradient border + tail (text stays white)."""
     x0, y0, x1, y1 = box
     r = int(48 * scale)
-    d.rounded_rectangle([x0, y0, x1, y1], radius=r, outline=WHITE, width=6, fill=(22, 22, 28))
+    c1, c2 = accents or (MAGENTA, VIOLET)
+    glow(img, (x0 + x1) / 2, (y0 + y1) / 2, max(40, (x1 - x0) * 0.55), c1)
+    d.rounded_rectangle([x0, y0, x1, y1], radius=r, fill=NAVY)
     tail = [(x0 + 40, y1 - 4), (x0 - 10, y1 + 90), (x0 + 150, y1 - 4)]
-    d.polygon(tail, fill=(22, 22, 28))
-    d.line([tail[0], tail[1]], fill=WHITE, width=6)
-    d.line([tail[1], tail[2]], fill=WHITE, width=6)
+    d.polygon(tail, fill=NAVY)
+    _gradient_round_border(d, [x0, y0, x1, y1], r, c1, c2, width=10, steps=7)
+    d.line([tail[0], tail[1]], fill=lerp_color(c1, c2, 0.6), width=6)
+    d.line([tail[1], tail[2]], fill=c2, width=6)
     font, lines, lh = fit_text(d, text, (x1 - x0) - 80, (y1 - y0) - 60, max_size=52)
     total = lh * len(lines)
     y = (y0 + y1) / 2 - total / 2
@@ -242,55 +400,87 @@ def draw_speech_bubble(d, box, text, scale=1.0):
         y += lh
 
 
-def draw_red_x(d, cx, cy, s, grow):
-    """Big red X strike-through (SETUP scene)."""
+def draw_red_x(d, cx, cy, s, grow, img=None):
+    """Big strike-through X (SETUP scene): red -> magenta with a glow pulse."""
     g = max(0.05, grow)
     arm = s * g
     w = max(8, int(22 * g))
-    d.line([(cx - arm, cy - arm), (cx + arm, cy + arm)], fill=RED, width=w)
-    d.line([(cx - arm, cy + arm), (cx + arm, cy - arm)], fill=RED, width=w)
+    col = lerp_color(RED, MAGENTA, 0.35 + 0.35 * math.sin(g * 2.4))
+    glow(img, cx, cy, arm * 1.3, col)
+    d.line([(cx - arm, cy - arm), (cx + arm, cy + arm)], fill=col, width=w)
+    d.line([(cx - arm, cy + arm), (cx + arm, cy - arm)], fill=col, width=w)
 
 
-def draw_gear(d, cx, cy, r, angle, color=GRAY):
+def draw_gear(d, cx, cy, r, angle, color=AMBER, inner=None, hub=None, img=None):
+    """Two-tone gear: amber teeth, orange ring, cyan hub (+ soft halo)."""
+    inner = inner or ORANGE
+    hub = hub or CYAN
+    glow(img, cx, cy, r * 1.55, color)
     teeth = 8
     for i in range(teeth):
         a = angle + i * (2 * math.pi / teeth)
         x0, y0 = cx + math.cos(a) * r * 0.78, cy + math.sin(a) * r * 0.78
         x1, y1 = cx + math.cos(a) * r * 1.15, cy + math.sin(a) * r * 1.15
         d.line([x0, y0, x1, y1], fill=color, width=10)
-    d.ellipse([cx - r * 0.78, cy - r * 0.78, cx + r * 0.78, cy + r * 0.78], outline=color, width=10)
-    d.ellipse([cx - r * 0.22, cy - r * 0.22, cx + r * 0.22, cy + r * 0.22], outline=color, width=8)
+    d.ellipse([cx - r * 0.78, cy - r * 0.78, cx + r * 0.78, cy + r * 0.78],
+              outline=lerp_color(color, inner, 0.5), width=10)
+    d.ellipse([cx - r * 0.55, cy - r * 0.55, cx + r * 0.55, cy + r * 0.55],
+              outline=inner, width=8)
+    d.ellipse([cx - r * 0.22, cy - r * 0.22, cx + r * 0.22, cy + r * 0.22],
+              outline=hub, width=8)
+    d.ellipse([cx - r * 0.08, cy - r * 0.08, cx + r * 0.08, cy + r * 0.08], fill=hub)
 
 
-def draw_lightbulb(d, cx, cy, r, glow, color=YELLOW):
-    if glow > 0:
-        g = int(r * (1.7 + glow * 0.6))
-        d.ellipse([cx - g, cy - g, cx + g, cy + g], outline=(90, 80, 30), width=6)
-    d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=color, width=10)
-    d.line([(cx - r * 0.35, cy + r), (cx - r * 0.35, cy + r * 1.35)], fill=color, width=8)
-    d.line([(cx + r * 0.35, cy + r), (cx + r * 0.35, cy + r * 1.35)], fill=color, width=8)
-    d.line([(cx - r * 0.35, cy + r * 1.35), (cx + r * 0.35, cy + r * 1.35)], fill=color, width=8)
+def draw_lightbulb(d, cx, cy, r, glow_amt, color=AMBER, img=None):
+    """Warm bulb with pulsing halo + two expanding rings (fade-to-BG)."""
+    if glow_amt > 0:
+        glow(img, cx, cy, r * (1.8 + glow_amt * 0.7), lerp_color(AMBER, ORANGE, glow_amt))
+    for k in range(2):
+        phase = (glow_amt + k * 0.5) % 1.0
+        rr = r * (1.12 + phase * 0.85)
+        ring = lerp_color(BG, lerp_color(AMBER, ORANGE, phase), (1.0 - phase) * 0.85)
+        d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], outline=ring, width=4)
+    d.ellipse([cx - r, cy - r, cx + r, cy + r],
+              outline=lerp_color(color, YELLOW, 0.35), width=10)
+    d.line([(cx - r * 0.35, cy + r), (cx - r * 0.35, cy + r * 1.35)],
+           fill=ORANGE, width=8)
+    d.line([(cx + r * 0.35, cy + r), (cx + r * 0.35, cy + r * 1.35)],
+           fill=ORANGE, width=8)
+    d.line([(cx - r * 0.35, cy + r * 1.35), (cx + r * 0.35, cy + r * 1.35)],
+           fill=ORANGE, width=8)
+    # filament
+    d.line([(cx - r * 0.3, cy + r * 0.15), (cx, cy - r * 0.25)],
+           fill=lerp_color(AMBER, WHITE, 0.5), width=5)
+    d.line([(cx, cy - r * 0.25), (cx + r * 0.3, cy + r * 0.15)],
+           fill=lerp_color(AMBER, WHITE, 0.35), width=5)
     for i in range(3):
         a = -math.pi / 2 + (i - 1) * 0.5
         d.line([(cx + math.cos(a) * r * 1.25, cy + math.sin(a) * r * 1.25),
-                (cx + math.cos(a) * r * 1.5, cy + math.sin(a) * r * 1.5)], fill=color, width=5)
+                (cx + math.cos(a) * r * 1.5, cy + math.sin(a) * r * 1.5)],
+               fill=lerp_color(AMBER, ORANGE, 0.5), width=5)
 
 
-def draw_bars_chart(d, x, y, w, h, t):
-    """Two contrasting bars + rising line (PROOF scene)."""
+def draw_bars_chart(d, x, y, w, h, t, img=None):
+    """Two gradient bars + rising glow-line (PROOF scene)."""
     axis_y = y + h
-    d.line([(x, axis_y), (x + w, axis_y)], fill=GRAY, width=6)
-    d.line([(x, axis_y), (x, y)], fill=GRAY, width=6)
+    d.line([(x, axis_y), (x + w, axis_y)], fill=SLATE, width=6)
+    d.line([(x, axis_y), (x, y)], fill=SLATE, width=6)
     b1 = h * (0.35 + 0.05 * math.sin(t * 1.5))
     b2 = h * 0.85
-    d.rectangle([x + w * 0.15, axis_y - b1, x + w * 0.4, axis_y], outline=GRAY, width=8)
-    d.rectangle([x + w * 0.6, axis_y - b2, x + w * 0.85, axis_y], outline=YELLOW, width=10)
+    _gradient_bar(d, x + w * 0.15, axis_y - b1, x + w * 0.4, axis_y, TEAL, LIME)
+    _gradient_bar(d, x + w * 0.6, axis_y - b2, x + w * 0.85, axis_y, BLUE, CYAN)
+    glow(img, x + w * 0.725, axis_y - b2 * 0.6, b2 * 0.5, CYAN)
     pts = []
     for i in range(5):
         px = x + w * (0.15 + 0.16 * i)
         py = axis_y - b1 - (b2 - b1) * ease(i / 4) * 0.9 - 20
         pts.append((px, py))
-    d.line(pts, fill=YELLOW, width=8)
+    for i in range(len(pts) - 1):
+        d.line([pts[i], pts[i + 1]], fill=lerp_color(CYAN, MAGENTA, i / 3), width=8)
+    for i, (px, py) in enumerate(pts):
+        col = lerp_color(CYAN, MAGENTA, i / 4)
+        glow(img, px, py, 26, col)
+        d.ellipse([px - 6, py - 6, px + 6, py + 6], fill=WHITE)
 
 
 def draw_label(d, cx, cy, text, color=GRAY, size=40):
@@ -302,68 +492,85 @@ def draw_label(d, cx, cy, text, color=GRAY, size=40):
 # ---------------------------------------------------------------------------
 # Scene renderers: each returns nothing; draws onto the frame at local time lt
 # ---------------------------------------------------------------------------
-def scene_hook(d, pkg, lt, dur, t):
+def scene_hook(d, pkg, lt, dur, t, img=None, accents=None):
+    a, b = accents or SCENE_ACCENTS[0]
     s = 70
     cx, cy = W // 2, 1250
-    draw_stickman(d, cx, cy, s, pose="idle", t=t, emotion="neutral")
-    draw_question_mark(d, cx, cy - s * 3.4, s, pulse(lt, 1.2))
+    glow(img, cx, cy + s * 1.2, s * 3.4, lerp_color(a, b, 0.35))
+    draw_stickman(d, cx, cy, s, pose="idle", t=t, emotion="neutral",
+                  accent=a, accent2=b, img=img)
+    draw_question_mark(d, cx, cy - s * 3.4, s, pulse(lt, 1.2), img=img)
 
 
-def scene_setup(d, pkg, lt, dur, t):
+def scene_setup(d, pkg, lt, dur, t, img=None, accents=None):
+    a, b = accents or SCENE_ACCENTS[1]
     s = 70
     cx, cy = 330, 1250
     draw_stickman(d, cx, cy, s, pose="shrug" if lt < dur * 0.7 else "think",
-                  t=t, emotion="confused" if lt > 1.0 else "neutral")
+                  t=t, emotion="confused" if lt > 1.0 else "neutral",
+                  accent=a, accent2=b, img=img)
     box = (430, 420, 1010, 760)
-    draw_speech_bubble(d, box, pkg["scenes"][1]["overlay"])
+    draw_speech_bubble(d, box, pkg["scenes"][1]["overlay"], img=img, accents=(a, b))
     strike = ease((lt - dur * 0.4) / 1.2)          # X grows in at 40% of scene
     if strike > 0:
-        draw_red_x(d, (box[0] + box[2]) / 2, (box[1] + box[3]) / 2, 210, strike)
+        draw_red_x(d, (box[0] + box[2]) / 2, (box[1] + box[3]) / 2, 210, strike,
+                   img=img)
 
 
-def scene_mechanism(d, pkg, lt, dur, t):
+def scene_mechanism(d, pkg, lt, dur, t, img=None, accents=None):
+    a, b = accents or SCENE_ACCENTS[2]
     s = 62
     # split screen
-    d.line([(W // 2, 330), (W // 2, 1700)], fill=DIM, width=5)
-    draw_stickman(d, 270, 1150, s, pose="idle", t=t, emotion="neutral")
-    draw_stickman(d, W - 270, 1150, s, pose="point", t=t, emotion="happy")
+    d.line([(W // 2, 330), (W // 2, 1700)], fill=SLATE, width=4)
+    draw_stickman(d, 270, 1150, s, pose="idle", t=t, emotion="neutral",
+                  accent=a, accent2=b, img=img)
+    draw_stickman(d, W - 270, 1150, s, pose="point", t=t, emotion="happy",
+                  accent=b, accent2=a, img=img)
     # left: auto-pilot gears
-    draw_gear(d, 190, 800, 64, t * 1.6)
-    draw_gear(d, 330, 720, 46, -t * 2.2)
-    draw_label(d, 260, 600, "AUTO-PILOT")
+    draw_gear(d, 190, 800, 64, t * 1.6, color=a, inner=ORANGE, hub=b, img=img)
+    draw_gear(d, 330, 720, 46, -t * 2.2, color=lerp_color(a, b, 0.5),
+              inner=MAGENTA, hub=WHITE, img=img)
+    draw_label(d, 260, 600, "AUTO-PILOT", color=a)
     # right: insight lightbulb
-    draw_lightbulb(d, W - 270, 770, 56, pulse(lt, 0.8))
-    draw_label(d, W - 270, 580, "INSIGHT", color=YELLOW)
-    # dashed synapse between the two halves
+    draw_lightbulb(d, W - 270, 770, 56, pulse(lt, 0.8), color=AMBER, img=img)
+    draw_label(d, W - 270, 580, "INSIGHT", color=b)
+    # dashed synapse between the two halves (gradient)
     for k in range(5):
         x = 420 + k * 58
-        d.line([(x, 890), (x + 30, 890)], fill=DIM, width=6)
+        d.line([(x, 890), (x + 30, 890)], fill=lerp_color(a, b, k / 4), width=6)
 
 
-def scene_proof(d, pkg, lt, dur, t):
+def scene_proof(d, pkg, lt, dur, t, img=None, accents=None):
+    a, b = accents or SCENE_ACCENTS[3]
     s = 66
     cx, cy = 300, 1280
-    draw_stickman(d, cx, cy, s, pose="point", t=t, emotion="happy")
-    draw_bars_chart(d, 460, 480, 480, 420, t)
-    draw_label(d, 700, 420, "THE EVIDENCE", color=YELLOW)
+    draw_stickman(d, cx, cy, s, pose="point", t=t, emotion="happy",
+                  accent=a, accent2=b, img=img)
+    draw_bars_chart(d, 460, 560, 480, 400, t, img=img)
+    draw_label(d, 700, 500, "THE EVIDENCE", color=a)
 
 
-def scene_payoff(d, pkg, lt, dur, t):
+def scene_payoff(d, pkg, lt, dur, t, img=None, accents=None):
+    a, b = accents or SCENE_ACCENTS[4]
     s = 70
     cx, cy = W // 2, 1150
-    draw_stickman(d, cx, cy, s, pose="idle", t=t, emotion="happy")
-    # prop: phone in hand (right side)
+    glow(img, cx, cy + s * 1.0, s * 3.2, lerp_color(a, b, 0.4))
+    draw_stickman(d, cx, cy, s, pose="idle", t=t, emotion="happy",
+                  accent=a, accent2=b, img=img)
+    # prop: phone in hand (right side) with gradient border + soft screen glow
     ph = (cx + s * 1.9, cy + s * 1.4)
-    d.rounded_rectangle([ph[0] - 22, ph[1] - 46, ph[0] + 22, ph[1] + 46], radius=12,
-                        outline=WHITE, width=8)
-    # MINDFORGE logo fade-in during last 5s
+    pbox = [ph[0] - 22, ph[1] - 46, ph[0] + 22, ph[1] + 46]
+    d.rounded_rectangle(pbox, radius=12, fill=NAVY)
+    _gradient_round_border(d, pbox, 12, a, b, width=8, steps=4)
+    d.rectangle([ph[0] - 11, ph[1] - 32, ph[0] + 11, ph[1] + 18],
+                fill=lerp_color(a, b, 0.5))
+    # MINDFORGE logo fade-in during last 5s (white text + coloured halo)
     fade = ease((lt - (dur - 5)) / 2.5)
     if fade > 0:
         f = get_font(int(88 * (0.7 + 0.3 * fade)))
         tw = text_w(d, "MINDFORGE", f)
-        a = int(255 * fade)
-        col = (255, 214, 64, ) if a > 200 else (150, 130, 60)
-        d.text(((W - tw) / 2, 1660), "MINDFORGE", font=f, fill=YELLOW,
+        glow(img, W / 2, 1706, int(110 + 250 * fade), lerp_color(a, b, 0.35))
+        d.text(((W - tw) / 2, 1660), "MINDFORGE", font=f, fill=WHITE,
                stroke_width=6, stroke_fill=(0, 0, 0))
 
 
@@ -396,17 +603,18 @@ def render_frame(pkg, edges, scene_texts, t, size=(W, H), layouts=None):
     d = ImageDraw.Draw(img)
     start, end, lt = scene_window(t, edges)
     dur = end - start
+    idx = edges.index((start, end))
 
     # overall fade at scene edges (crossfade-to-black transitions)
     fade_in = ease(lt / 0.4)
     fade_out = 1 - ease((lt - (dur - 0.4)) / 0.4)
     fade = min(fade_in, fade_out)
 
-    SCENE_FUNCS[edges.index((start, end))](d, pkg, lt, dur, t)
+    accents = accent_pair(idx, lt)
+    SCENE_FUNCS[idx](d, pkg, lt, dur, t, img=img, accents=accents)
 
     # overlay text for the active scene (scene 2 shows it inside the speech
     # bubble instead - drawing both would duplicate the same words)
-    idx = edges.index((start, end))
     text = scene_texts[idx]
     if text and idx != 1:
         if layouts is not None:
@@ -415,9 +623,15 @@ def render_frame(pkg, edges, scene_texts, t, size=(W, H), layouts=None):
             font, lines, lh = fit_text(d, text, int(W * 0.86), int(H * 0.26), max_size=66)
         draw_text_block(d, lines, font, lh, W // 2, int(H * 0.16))
 
-    # progress bar
+    # progress bar (cyan -> magenta gradient + thin glow line)
     prog = min(1.0, t / MAX_SECONDS)
-    d.rectangle([int(W * 0.08), H - 30, int(W * 0.08 + (W * 0.84) * prog), H - 18], fill=GRAY)
+    bx0, by0 = int(W * 0.08), H - 30
+    bx1 = bx0 + int(int(W * 0.84) * prog)
+    if bx1 > bx0:
+        strip = progress_strip()
+        img.paste(strip.crop((0, 0, bx1 - bx0, 12)), (bx0, by0))
+        d.line([(bx0, by0 - 4), (bx1, by0 - 4)],
+               fill=lerp_color(CYAN, MAGENTA, prog), width=3)
 
     if fade < 1.0:
         img = Image.blend(Image.new("RGB", (W, H), BG), img, max(0.05, fade))
