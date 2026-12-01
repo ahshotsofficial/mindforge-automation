@@ -47,7 +47,7 @@ class TempContentDir(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self._orig = (
             g.CONTENT_DIR, g.STATE_FILE, g.HOOK_BANK_FILE,
-            g.CONTENT_MAP_FILE, g.PROMPTS_DIR,
+            g.CONTENT_MAP_FILE, g.PROMPTS_DIR, g.RESEARCH_LATEST_FILE,
         )
         self.addCleanup(self._restore)
 
@@ -56,6 +56,7 @@ class TempContentDir(unittest.TestCase):
         g.HOOK_BANK_FILE = self.tmp / "hook_bank.json"
         g.CONTENT_MAP_FILE = self.tmp / "content_map.json"
         g.PROMPTS_DIR = PROMPTS
+        g.RESEARCH_LATEST_FILE = self.tmp / "research" / "latest.json"
 
         shutil.copy(LEGACY_STATE, g.STATE_FILE)
         shutil.copy(HOOK_BANK, g.HOOK_BANK_FILE)
@@ -63,7 +64,8 @@ class TempContentDir(unittest.TestCase):
 
     def _restore(self):
         (g.CONTENT_DIR, g.STATE_FILE, g.HOOK_BANK_FILE,
-         g.CONTENT_MAP_FILE, g.PROMPTS_DIR) = self._orig
+         g.CONTENT_MAP_FILE, g.PROMPTS_DIR,
+         g.RESEARCH_LATEST_FILE) = self._orig
 
     def read_json(self, path):
         return json.loads(Path(path).read_text(encoding="utf-8"))

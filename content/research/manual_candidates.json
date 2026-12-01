@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "notes": [
+    "Optional offline candidates for research.py. This file is never written by the engine.",
+    "Use real public videos only. views / published_at / duration_seconds are optional; omit them instead of guessing.",
+    "transcript is optional and only used for the first-line hook analysis, never copied into a script.",
+    "bank_topic is optional; when it exactly matches a Mindforge BANK topic the candidate is eligible for generation."
+  ],
+  "candidates": [],
+  "_example": {
+    "title": "Example public video title",
+    "url": "https://www.youtube.com/watch?v=XXXXXXXXXXX",
+    "channel": "Example channel",
+    "channel_id": "UCxxxxxxxxxxxxxxxxxxxxxx",
+    "published_at": "2026-11-01T12:00:00Z",
+    "views": null,
+    "duration_seconds": null,
+    "bank_topic": null,
+    "transcript": null
+  }
+}

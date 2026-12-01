@@ -1,0 +1,1824 @@
+#!/usr/bin/env python3
+"""
+Mindforge - Phase 2 Viral Research Engine
+=========================================
+A free, modular research layer for the daily 60-second psychology Shorts.
+
+What it does
+------------
+1. Topic discovery          - public YouTube channel RSS + optional Data API v3
+2. Competitor research      - titles, URLs, publish dates, public view counts
+3. Outlier analysis         - transparent ratio/score against a channel median
+4. Hook analysis            - reusable title/transcript opening patterns
+5. Ranked topic suggestions - evidence-weighted, repeat-aware, explained
+
+Design rules
+------------
+* Stdlib only. No paid services, no scraping, no new dependencies.
+* Works with no API key: public RSS + manual candidates + Mindforge bank.
+* `YOUTUBE_DATA_API_KEY` is optional and only used for public, read-only data.
+* Never invents a statistic. Missing views stay `null` and every estimate is
+  labelled as an estimate.
+* Never writes `state.json`, `content_map.json` or `uploads.json`.
+* Every write is atomic (`*.tmp` + os.replace) and corrupt JSON is backed up as
+  `*.corrupt` before it is replaced.
+* Any network/parse/API failure is collected as a warning; the run still
+  produces a report and Phase 1 generation keeps working.
+
+CLI
+---
+    python research.py                  # online: RSS (+ API when key is set)
+    python research.py --offline        # no network at all
+    python research.py --json           # print the whole report
+    python research.py --outdir demo    # write latest.json elsewhere
+    python research.py --no-persist     # dry run, nothing written
+
+Integration contract
+--------------------
+`generate.py` only reads `content/research/latest.json` when it is:
+  * schema_version == 1,
+  * generated within the last 3 days (UTC),
+  * valid JSON with at least one topic.
+It may then pick a recommendation whose `in_bank` is true and whose bank topic
+is not already blocked by `content_map.json`. Otherwise Phase 1 selection runs
+exactly as before. `MF_RESEARCH=0` disables the whole integration.
+"""
+
+import argparse
+import json
+import math
+import os
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+CONTENT_DIR = ROOT / "content"
+RESEARCH_DIR = CONTENT_DIR / "research"
+RESEARCH_CONFIG_FILE = CONTENT_DIR / "research_config.json"
+RESEARCH_HISTORY_FILE = CONTENT_DIR / "research_history.json"
+RESEARCH_LATEST_FILE = RESEARCH_DIR / "latest.json"
+RESEARCH_MANUAL_FILE = RESEARCH_DIR / "manual_candidates.json"
+
+SCHEMA_VERSION = 1
+RSS_BASE = "https://www.youtube.com/feeds/videos.xml?channel_id="
+API_BASE = "https://www.googleapis.com/youtube/v3"
+DEFAULT_TIMEOUT = 12
+DEFAULT_USER_AGENT = "mindforge-research/1.0 (+free public RSS/API research)"
+BLOCKED_STATUSES = ("proven", "made", "remix")
+
+NS = {
+    "atom": "http://www.w3.org/2005/Atom",
+    "yt": "http://www.youtube.com/xml/schemas/2015",
+    "media": "http://search.yahoo.com/mrss/",
+}
+
+# ---------------------------------------------------------------------------
+# Small helpers
+# ---------------------------------------------------------------------------
+def _as_int(value, default=0):
+    if value is None:
+        return default
+    try:
+        return int(float(str(value).replace(",", "").strip()))
+    except (TypeError, ValueError):
+        return default
+
+
+def _as_float(value, default=None):
+    if value is None:
+        return default
+    try:
+        return float(str(value).replace(",", "").strip())
+    except (TypeError, ValueError):
+        return default
+
+
+def _as_bool(value, default=False):
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return default
+    return str(value).strip().lower() not in ("0", "false", "off", "no", "")
+
+
+def _as_text(value, default=""):
+    """Return a stripped string only when the value really is a string."""
+    if isinstance(value, str):
+        return value.strip()
+    return default
+
+
+def _as_dict(value):
+    """Return the value only when it is a dict, otherwise an empty dict."""
+    return value if isinstance(value, dict) else {}
+
+
+def _read_json_file(path):
+    """Return (dict|None, reason). Never raises."""
+    p = Path(path)
+    if not p.exists():
+        return None, "missing"
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError, ValueError) as exc:
+        return None, "invalid: %s" % exc
+    if not isinstance(data, dict):
+        return None, "not_an_object"
+    return data, None
+
+
+def _backup_if_corrupt(path):
+    """Preserve an unreadable JSON file as *.corrupt before overwriting it."""
+    p = Path(path)
+    try:
+        if not p.exists():
+            return
+        json.loads(p.read_text(encoding="utf-8"))
+        return
+    except (json.JSONDecodeError, OSError, ValueError):
+        pass
+    try:
+        if p.exists():
+            p.with_name(p.name + ".corrupt").write_bytes(p.read_bytes())
+    except OSError:
+        pass
+
+
+def _atomic_write_json(path, data):
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(p.name + ".tmp")
+    try:
+        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False),
+                       encoding="utf-8")
+        os.replace(tmp, p)
+    except OSError:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise
+
+
+def _utcnow():
+    return datetime.now(timezone.utc)
+
+
+def _iso(dt):
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _parse_dt(text):
+    """Parse an ISO-8601 timestamp/date into an aware UTC datetime."""
+    if not text:
+        return None
+    raw = str(text).strip()
+    if not raw:
+        return None
+    candidate = raw[:-1] + "+00:00" if raw.endswith("Z") else raw
+    try:
+        dt = datetime.fromisoformat(candidate)
+    except ValueError:
+        try:
+            dt = datetime.strptime(raw[:10], "%Y-%m-%d")
+        except ValueError:
+            return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _median(values):
+    vals = sorted(v for v in values if v is not None)
+    if not vals:
+        return None
+    mid = len(vals) // 2
+    if len(vals) % 2:
+        return float(vals[mid])
+    return (float(vals[mid - 1]) + float(vals[mid])) / 2.0
+
+
+def _clamp(value, low=0.0, high=100.0):
+    return max(low, min(high, value))
+
+
+def _jaccard(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / float(len(a | b))
+
+
+# ---------------------------------------------------------------------------
+# Configuration: defaults + tolerant deep merge
+# ---------------------------------------------------------------------------
+def default_config():
+    return {
+        "version": 1,
+        "channel": "Mindforge",
+        "niche": "psychology / human behavior explainers",
+        "niche_keywords": [
+            "psychology", "brain", "behavior", "behaviour", "mind", "habit",
+            "motivation", "emotion", "focus", "memory", "decision", "bias",
+            "productivity", "self improvement", "mental health", "neuroscience",
+        ],
+        "competitors": [],
+        "limits": {
+            "last_n": 30,
+            "rss_entries_per_channel": 15,
+            "min_samples_for_outlier": 3,
+            "timeout_seconds": DEFAULT_TIMEOUT,
+            "max_recommendations": 10,
+            "history_limit": 90,
+            "recency_half_life_days": 30,
+            "outlier_score_cap": 6.0,
+            "max_videos": 200,
+        },
+        "thresholds": {
+            "outlier_multiple": 3.0,
+            "shorts_only": False,
+            "max_seconds": 180,
+        },
+        "weights": {
+            "audience_interest": 0.30,
+            "recency": 0.20,
+            "outlier": 0.25,
+            "niche_relevance": 0.15,
+            "repetition_penalty": 0.10,
+        },
+        "sources": {
+            "rss": True,
+            "youtube_api": True,
+            "manual": True,
+        },
+        "discovery": {
+            "enabled": False,
+            "queries": ["psychology shorts", "human behavior explained"],
+            "max_queries": 1,
+            "max_results": 10,
+        },
+        "request": {
+            "user_agent": DEFAULT_USER_AGENT,
+            "api_enabled": True,
+        },
+    }
+
+
+def _deep_merge(base, override):
+    out = dict(base)
+    for key, value in (override or {}).items():
+        if isinstance(out.get(key), dict) and isinstance(value, dict):
+            out[key] = _deep_merge(out[key], value)
+        else:
+            out[key] = value
+    return out
+
+
+def _normalise_config(cfg):
+    cfg = _deep_merge(default_config(), cfg if isinstance(cfg, dict) else {})
+    for section in ("limits", "thresholds", "weights", "sources",
+                    "discovery", "request"):
+        if not isinstance(cfg.get(section), dict):
+            cfg[section] = default_config()[section]
+
+    weights = {}
+    for key, value in default_config()["weights"].items():
+        raw = _as_float(cfg["weights"].get(key), value)
+        weights[key] = max(0.0, raw if raw is not None else value)
+    if sum(weights.values()) <= 0:
+        weights = default_config()["weights"]
+    cfg["weights"] = weights
+
+    limits = default_config()["limits"]
+    for key in ("last_n", "rss_entries_per_channel", "min_samples_for_outlier",
+                "history_limit", "max_videos"):
+        cfg["limits"][key] = max(1, _as_int(cfg["limits"].get(key), limits[key]))
+    cfg["limits"]["timeout_seconds"] = max(
+        1, _as_int(cfg["limits"].get("timeout_seconds"),
+                   limits["timeout_seconds"]))
+    cfg["limits"]["max_recommendations"] = max(
+        1, _as_int(cfg["limits"].get("max_recommendations"),
+                   limits["max_recommendations"]))
+    cfg["limits"]["recency_half_life_days"] = max(
+        1, _as_float(cfg["limits"].get("recency_half_life_days"),
+                     limits["recency_half_life_days"]))
+    cfg["limits"]["outlier_score_cap"] = max(
+        1.01, _as_float(cfg["limits"].get("outlier_score_cap"),
+                        limits["outlier_score_cap"]))
+
+    thresholds = default_config()["thresholds"]
+    cfg["thresholds"]["outlier_multiple"] = max(
+        1.0, _as_float(cfg["thresholds"].get("outlier_multiple"),
+                       thresholds["outlier_multiple"]))
+    cfg["thresholds"]["max_seconds"] = max(
+        1, _as_int(cfg["thresholds"].get("max_seconds"),
+                   thresholds["max_seconds"]))
+    cfg["thresholds"]["shorts_only"] = _as_bool(
+        cfg["thresholds"].get("shorts_only"), False)
+
+    for key, value in default_config()["sources"].items():
+        cfg["sources"][key] = _as_bool(cfg["sources"].get(key), value)
+
+    if not isinstance(cfg.get("niche_keywords"), list):
+        cfg["niche_keywords"] = default_config()["niche_keywords"]
+    cfg["niche_keywords"] = [str(x).strip() for x in cfg["niche_keywords"]
+                             if str(x).strip()]
+
+    competitors = []
+    for item in cfg.get("competitors") or []:
+        if not isinstance(item, dict):
+            continue
+        channel_id = str(item.get("channel_id") or "").strip()
+        if not channel_id:
+            continue
+        competitors.append({
+            "name": str(item.get("name") or item.get("handle") or channel_id).strip(),
+            "handle": str(item.get("handle") or "").strip(),
+            "channel_id": channel_id,
+        })
+    cfg["competitors"] = competitors
+
+    if not isinstance(cfg.get("discovery", {}).get("queries"), list):
+        cfg["discovery"]["queries"] = default_config()["discovery"]["queries"]
+    cfg["discovery"]["queries"] = [str(q).strip() for q in
+                                   cfg["discovery"]["queries"] if str(q).strip()]
+    cfg["discovery"]["enabled"] = _as_bool(
+        cfg["discovery"].get("enabled"), False)
+    cfg["discovery"]["max_queries"] = max(
+        1, _as_int(cfg["discovery"].get("max_queries"), 1))
+    cfg["discovery"]["max_results"] = max(
+        1, _as_int(cfg["discovery"].get("max_results"), 10))
+    cfg["request"]["user_agent"] = str(
+        cfg["request"].get("user_agent") or DEFAULT_USER_AGENT)
+    cfg["request"]["api_enabled"] = _as_bool(
+        cfg["request"].get("api_enabled"), True)
+    return cfg
+
+
+def load_config(path=None):
+    """Load research_config.json over the built-in defaults. Never raises."""
+    data, reason = _read_json_file(path or RESEARCH_CONFIG_FILE)
+    if data is None and reason not in (None, "missing"):
+        print("[warn] research config unreadable (%s); using defaults." % reason,
+              file=sys.stderr)
+    return _normalise_config(data or {})
+
+
+# ---------------------------------------------------------------------------
+# HTTP (single seam so tests can inject fake responses)
+# ---------------------------------------------------------------------------
+def default_http_get(url, timeout=DEFAULT_TIMEOUT, headers=None):
+    req = urllib.request.Request(
+        url, headers=headers or {"User-Agent": DEFAULT_USER_AGENT})
+    with urllib.request.urlopen(req, timeout=timeout) as response:
+        return response.read()
+
+
+def default_http_get_json(url, timeout=DEFAULT_TIMEOUT, headers=None):
+    raw = default_http_get(url, timeout=timeout, headers=headers)
+    data = json.loads(raw.decode("utf-8", "replace"))
+    if isinstance(data, dict) and data.get("error"):
+        err = data["error"]
+        message = err.get("message") if isinstance(err, dict) else str(err)
+        raise ValueError("api_error: %s" % message)
+    return data
+
+
+def _http(config, http_get=None):
+    return http_get or default_http_get
+
+
+def _http_json(config, http_get_json=None):
+    return http_get_json or default_http_get_json
+
+
+def _request_headers(config):
+    return {"User-Agent": config["request"]["user_agent"]}
+
+
+# ---------------------------------------------------------------------------
+# Public YouTube channel RSS (free, no key, no quota)
+# ---------------------------------------------------------------------------
+def parse_rss(xml_text, channel=None):
+    """Parse an Atom feed into normalised video records.
+
+    RSS exposes title, video id, publish date and view count. It does NOT
+    expose duration, so `duration_seconds` stays `None` (never guessed).
+    Raises ValueError/ET.ParseError for malformed XML; callers catch it.
+    """
+    channel = channel or {}
+    root = ET.fromstring(xml_text)
+    feed_title = (root.findtext("atom:title", default="", namespaces=NS) or "").strip()
+    channel_name = (channel.get("name") or feed_title
+                    or channel.get("channel_id") or "unknown")
+    channel_id = channel.get("channel_id") or ""
+    videos = []
+
+    for entry in root.findall("atom:entry", NS):
+        video_id = (entry.findtext("yt:videoId", default="", namespaces=NS) or "").strip()
+        title = (entry.findtext("atom:title", default="", namespaces=NS) or "").strip()
+        if not video_id or not title:
+            continue
+        published = (entry.findtext("atom:published", default="", namespaces=NS) or "").strip()
+        link = ""
+        for node in entry.findall("atom:link", NS):
+            if node.get("rel") == "alternate" and node.get("href"):
+                link = node.get("href")
+                break
+        if not link:
+            link = "https://www.youtube.com/watch?v=%s" % video_id
+
+        stats = entry.find("media:group/media:community/media:statistics", NS)
+        if stats is None:
+            stats = entry.find("media:group/media:statistics", NS)
+        if stats is None:
+            stats = entry.find("media:statistics", NS)
+        views = _as_int(stats.get("views"), None) if stats is not None else None
+
+        videos.append({
+            "channel": channel_name,
+            "channel_id": channel_id or None,
+            "video_id": video_id,
+            "url": link,
+            "title": title,
+            "published_at": published or None,
+            "views": views,
+            "views_source": "rss" if views is not None else None,
+            "duration_seconds": None,
+            "is_short": None,
+            "source": "rss",
+        })
+    return videos, feed_title
+
+
+def fetch_rss(channel, config=None, http_get=None):
+    """Return (videos, error). Any failure is reported, never raised."""
+    config = config or default_config()
+    channel_id = str((channel or {}).get("channel_id") or "").strip()
+    if not channel_id:
+        return [], "missing_channel_id"
+    url = RSS_BASE + urllib.parse.quote(channel_id)
+    try:
+        raw = _http(config, http_get)(
+            url, timeout=config["limits"]["timeout_seconds"],
+            headers=_request_headers(config))
+        text = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw)
+        videos, _feed_title = parse_rss(text, channel)
+        return videos[:config["limits"]["rss_entries_per_channel"]], None
+    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError,
+            OSError, ValueError, ET.ParseError, UnicodeError) as exc:
+        return [], "%s: %s" % (type(exc).__name__, exc)
+
+
+# ---------------------------------------------------------------------------
+# Optional YouTube Data API v3 (public read-only, no OAuth)
+# ---------------------------------------------------------------------------
+_DURATION_RE = re.compile(
+    r"^P(?:(?P<days>\d+)D)?(?:T(?:(?P<hours>\d+)H)?"
+    r"(?:(?P<minutes>\d+)M)?(?:(?P<seconds>\d+(?:\.\d+)?)S)?)?$")
+
+
+def parse_iso_duration(text):
+    """ISO-8601 duration -> whole seconds, or None when unknown."""
+    if not text:
+        return None
+    match = _DURATION_RE.match(str(text).strip())
+    if not match:
+        return None
+    parts = {k: _as_float(v, 0.0) or 0.0 for k, v in match.groupdict().items()}
+    seconds = (parts["days"] * 86400 + parts["hours"] * 3600
+               + parts["minutes"] * 60 + parts["seconds"])
+    return int(round(seconds))
+
+
+def _api_url(resource, params):
+    return "%s/%s?%s" % (API_BASE, resource, urllib.parse.urlencode(params))
+
+
+def _uploads_playlist(channel_id):
+    """UC... -> UU... saves a channels.list call (1 quota unit)."""
+    if channel_id.startswith("UC") and len(channel_id) == 24:
+        return "UU" + channel_id[2:]
+    return None
+
+
+def _video_from_api_item(item, config):
+    """Build one video record from an API item, or None when unusable.
+
+    API JSON is untrusted input: every nested object is type-checked instead of
+    assumed to be a dict, so a malformed-but-valid response degrades to a
+    skipped item rather than an AttributeError/TypeError.
+    """
+    item = _as_dict(item)
+    snippet = _as_dict(item.get("snippet"))
+    statistics = _as_dict(item.get("statistics"))
+    details = _as_dict(item.get("contentDetails"))
+    raw_id = item.get("id")
+    if isinstance(raw_id, dict):
+        video_id = raw_id.get("videoId")
+    else:
+        video_id = raw_id
+    if not video_id:
+        video_id = _as_dict(snippet.get("resourceId")).get("videoId")
+    title = _as_text(snippet.get("title"))
+    if not video_id or not title:
+        return None
+    views = _as_int(statistics.get("viewCount"), None)
+    duration = parse_iso_duration(details.get("duration"))
+    max_seconds = config["thresholds"]["max_seconds"]
+    return {
+        "channel": _as_text(snippet.get("channelTitle")) or "unknown",
+        "channel_id": _as_text(snippet.get("channelId")) or None,
+        "video_id": str(video_id),
+        "url": "https://www.youtube.com/watch?v=%s" % video_id,
+        "title": title,
+        "published_at": _as_text(snippet.get("publishedAt")) or None,
+        "views": views,
+        "views_source": "youtube_api" if views is not None else None,
+        "duration_seconds": duration,
+        "is_short": (duration <= max_seconds) if duration is not None else None,
+        "source": "youtube_api",
+    }
+
+
+def _videos_from_api_items(items, config):
+    """Parse a videos.list items array.
+
+    Returns (videos, malformed_count). A non-list payload is treated as one
+    malformed item so callers can surface a warning without crashing.
+    """
+    if items is None:
+        items = []
+    if not isinstance(items, list):
+        return [], 1
+    videos, malformed = [], 0
+    for item in items:
+        if not isinstance(item, dict):
+            malformed += 1
+            continue
+        video = _video_from_api_item(item, config)
+        if video:
+            videos.append(video)
+        else:
+            malformed += 1
+    return videos, malformed
+
+
+def fetch_api_channel(channel, config=None, api_key="", http_get_json=None):
+    """Fetch recent uploads for one channel through the Data API.
+
+    Returns (videos, error). Missing key is reported as `no_api_key`, not an
+    exception. Quota-friendly: uploads playlist + batched videos.list.
+    """
+    config = config or default_config()
+    if not api_key:
+        return [], "no_api_key"
+    channel_id = str((channel or {}).get("channel_id") or "").strip()
+    playlist_id = _uploads_playlist(channel_id)
+    if not playlist_id:
+        return [], "unsupported_channel_id"
+    get_json = _http_json(config, http_get_json)
+    timeout = config["limits"]["timeout_seconds"]
+    try:
+        payload = get_json(_api_url("playlistItems", {
+            "part": "snippet,contentDetails",
+            "playlistId": playlist_id,
+            "maxResults": min(50, config["limits"]["last_n"]),
+            "key": api_key,
+        }), timeout=timeout)
+        if not isinstance(payload, dict):
+            return [], "invalid_response"
+        raw_items = payload.get("items")
+        if raw_items is None:
+            raw_items = []
+        elif not isinstance(raw_items, list):
+            return [], "invalid_response: items"
+        ids, malformed = [], 0
+        for item in raw_items:
+            if not isinstance(item, dict):
+                malformed += 1
+                continue
+            raw_details = item.get("contentDetails")
+            if raw_details is not None and not isinstance(raw_details, dict):
+                malformed += 1
+                continue
+            video_id = _as_dict(raw_details).get("videoId")
+            if isinstance(video_id, str) and video_id.strip():
+                ids.append(video_id.strip())
+            else:
+                malformed += 1
+        if not ids:
+            if malformed:
+                return [], "invalid_response: malformed_items"
+            return [], None
+        videos, errors = [], []
+        if malformed:
+            errors.append("playlistItems:malformed_items: %d" % malformed)
+        for start in range(0, len(ids), 50):
+            batch = ids[start:start + 50]
+            if not batch:
+                continue
+            try:
+                data = get_json(_api_url("videos", {
+                    "part": "snippet,statistics,contentDetails",
+                    "id": ",".join(batch),
+                    "key": api_key,
+                }), timeout=timeout)
+            except (urllib.error.URLError, urllib.error.HTTPError,
+                    TimeoutError, OSError, ValueError,
+                    json.JSONDecodeError, AttributeError, TypeError) as exc:
+                errors.append("videos:%s: %s" % (type(exc).__name__, exc))
+                continue
+            if not isinstance(data, dict):
+                errors.append("videos:invalid_response")
+                continue
+            batch_items = data.get("items")
+            if batch_items is not None and not isinstance(batch_items, list):
+                errors.append("videos:invalid_response: items")
+                continue
+            batch_videos, bad = _videos_from_api_items(batch_items, config)
+            videos.extend(batch_videos)
+            if bad:
+                errors.append("videos:malformed_items: %d" % bad)
+        return videos, ("; ".join(errors) if errors else None)
+    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError,
+            OSError, ValueError, json.JSONDecodeError,
+            AttributeError, TypeError) as exc:
+        return [], "%s: %s" % (type(exc).__name__, exc)
+
+
+def discover_via_api(config, api_key="", http_get_json=None):
+    """Keyword discovery through search.list (100 quota units per query).
+
+    Disabled by default in research_config.json because it is the most
+    expensive free-tier call. Returns (videos, errors, queries_used).
+    """
+    config = config or default_config()
+    if not api_key:
+        return [], ["no_api_key"], 0
+    if not config["discovery"]["enabled"]:
+        return [], [], 0
+    get_json = _http_json(config, http_get_json)
+    timeout = config["limits"]["timeout_seconds"]
+    queries = config["discovery"]["queries"][:config["discovery"]["max_queries"]]
+    ids, errors = [], []
+    for query in queries:
+        try:
+            payload = get_json(_api_url("search", {
+                "part": "snippet",
+                "type": "video",
+                "q": query,
+                "order": "viewCount",
+                "videoDuration": "short",
+                "maxResults": min(50, config["discovery"]["max_results"]),
+                "key": api_key,
+            }), timeout=timeout)
+            if not isinstance(payload, dict):
+                errors.append("search:invalid_response")
+                continue
+            raw_items = payload.get("items")
+            if raw_items is None:
+                raw_items = []
+            elif not isinstance(raw_items, list):
+                errors.append("search:invalid_response: items")
+                continue
+            malformed = 0
+            for item in raw_items:
+                if not isinstance(item, dict):
+                    malformed += 1
+                    continue
+                raw_id = item.get("id")
+                if not isinstance(raw_id, dict):
+                    malformed += 1
+                    continue
+                video_id = raw_id.get("videoId")
+                if isinstance(video_id, str) and video_id.strip():
+                    ids.append(video_id.strip())
+                else:
+                    malformed += 1
+            if malformed:
+                errors.append("search:malformed_items: %d" % malformed)
+        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError,
+                OSError, ValueError, json.JSONDecodeError,
+                AttributeError, TypeError) as exc:
+            errors.append("search:%s: %s" % (type(exc).__name__, exc))
+    ids = list(dict.fromkeys(ids))
+    videos = []
+    for start in range(0, len(ids), 50):
+        batch = ids[start:start + 50]
+        try:
+            data = get_json(_api_url("videos", {
+                "part": "snippet,statistics,contentDetails",
+                "id": ",".join(batch),
+                "key": api_key,
+            }), timeout=timeout)
+        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError,
+                OSError, ValueError, json.JSONDecodeError,
+                AttributeError, TypeError) as exc:
+            errors.append("videos:%s: %s" % (type(exc).__name__, exc))
+            continue
+        if not isinstance(data, dict):
+            errors.append("videos:invalid_response")
+            continue
+        batch_items = data.get("items")
+        if batch_items is not None and not isinstance(batch_items, list):
+            errors.append("videos:invalid_response: items")
+            continue
+        batch_videos, bad = _videos_from_api_items(batch_items, config)
+        videos.extend(batch_videos)
+        if bad:
+            errors.append("videos:malformed_items: %d" % bad)
+    return videos, errors, len(queries)
+
+
+# ---------------------------------------------------------------------------
+# Manual / offline candidates
+# ---------------------------------------------------------------------------
+def load_manual_candidates(path=None, config=None):
+    """Load user-supplied candidates. Missing views stay null."""
+    config = config or default_config()
+    max_seconds = config["thresholds"]["max_seconds"]
+    data, reason = _read_json_file(path or RESEARCH_MANUAL_FILE)
+    if data is None:
+        if reason not in (None, "missing"):
+            return [], ["manual_candidates: %s" % reason]
+        return [], []
+    raw = data.get("candidates")
+    if not isinstance(raw, list):
+        return [], ["manual_candidates: candidates must be a list"]
+    videos, warnings = [], []
+    for index, item in enumerate(raw):
+        if not isinstance(item, dict):
+            warnings.append("manual_candidates[%d]: not an object" % index)
+            continue
+        title = str(item.get("title") or "").strip()
+        if not title:
+            warnings.append("manual_candidates[%d]: missing title" % index)
+            continue
+        video_id = str(item.get("video_id") or "").strip() or None
+        url = str(item.get("url") or "").strip()
+        if not url and video_id:
+            url = "https://www.youtube.com/watch?v=%s" % video_id
+        views = _as_int(item.get("views"), None)
+        duration = _as_int(item.get("duration_seconds"), None)
+        videos.append({
+            "channel": str(item.get("channel") or "manual").strip(),
+            "channel_id": str(item.get("channel_id") or "").strip() or None,
+            "video_id": video_id,
+            "url": url or None,
+            "title": title,
+            "published_at": str(item.get("published_at") or "").strip() or None,
+            "views": views,
+            "views_source": "manual" if views is not None else None,
+            "duration_seconds": duration,
+            "is_short": (duration <= max_seconds) if duration is not None else None,
+            "source": "manual",
+            "transcript": str(item.get("transcript") or "").strip() or None,
+            "bank_topic": str(item.get("bank_topic") or "").strip() or None,
+        })
+    return videos, warnings
+
+
+# ---------------------------------------------------------------------------
+# De-duplication (same video from RSS + API + manual)
+# ---------------------------------------------------------------------------
+def dedupe_videos(videos):
+    """Merge duplicate video ids without inventing or maxing statistics."""
+    order, merged = [], {}
+    for video in videos or []:
+        if not isinstance(video, dict):
+            continue
+        key = (video.get("video_id") or video.get("url")
+               or "title:%s" % str(video.get("title") or "").strip().lower())
+        if key not in merged:
+            copy = dict(video)
+            copy["sources"] = [video["source"]] if video.get("source") else []
+            merged[key] = copy
+            order.append(key)
+            continue
+        current = merged[key]
+        for field in ("views", "duration_seconds", "published_at", "channel",
+                      "channel_id", "url", "views_source", "transcript",
+                      "bank_topic"):
+            if current.get(field) in (None, "", []) and video.get(field) not in (None, "", []):
+                current[field] = video[field]
+        source = video.get("source")
+        if source and source not in current["sources"]:
+            current["sources"].append(source)
+        if (video.get("views") is not None and current.get("views") is not None
+                and video["views"] != current["views"]):
+            current.setdefault("conflicts", []).append({
+                "field": "views",
+                "kept": current["views"],
+                "seen": video["views"],
+                "kept_source": current.get("views_source"),
+                "seen_source": video.get("views_source"),
+            })
+    return [merged[key] for key in order]
+
+
+# ---------------------------------------------------------------------------
+# Outlier analysis (median baseline, transparent log score)
+# ---------------------------------------------------------------------------
+def outlier_score(views, median_views, cap=6.0):
+    """100 * log(ratio) / log(cap), clamped 0-100.
+
+    1x -> 0, 3x -> ~61, 6x -> 100. Returns None when the comparison is not
+    possible instead of guessing a number.
+    """
+    if views is None or median_views is None:
+        return None
+    try:
+        views = float(views)
+        median_views = float(median_views)
+        cap = float(cap)
+    except (TypeError, ValueError):
+        return None
+    if median_views <= 0 or cap <= 1.0 or views < 0:
+        return None
+    ratio = views / median_views
+    if ratio <= 0:
+        return 0.0
+    return round(_clamp(100.0 * math.log(ratio) / math.log(cap)), 1)
+
+
+def analyse_outliers(videos, config=None):
+    """Attach per-video outlier data and return channel summaries.
+
+    Returns (videos, channels, warnings). A score is only produced when the
+    channel has at least `min_samples_for_outlier` videos with view counts.
+    """
+    config = config or default_config()
+    min_samples = config["limits"]["min_samples_for_outlier"]
+    threshold = config["thresholds"]["outlier_multiple"]
+    cap = config["limits"]["outlier_score_cap"]
+
+    grouped = {}
+    for video in videos or []:
+        if not isinstance(video, dict):
+            continue
+        key = (video.get("channel_id") or video.get("channel")
+               or "unknown")
+        grouped.setdefault(key, []).append(video)
+
+    channels, warnings = [], []
+    for key, group in grouped.items():
+        views_list = [v.get("views") for v in group if v.get("views") is not None]
+        median_views = _median(views_list)
+        sample_size = len(views_list)
+        sources = sorted({str(v.get("source")) for v in group if v.get("source")})
+
+        if sample_size < min_samples:
+            channel_confidence = "insufficient"
+            warnings.append(
+                "Channel %s: %d video(s) with view counts (need %d for an outlier baseline)."
+                % (key, sample_size, min_samples))
+        elif sample_size >= 10:
+            channel_confidence = "high"
+        elif sample_size >= 5:
+            channel_confidence = "medium"
+        else:
+            channel_confidence = "low"
+
+        outlier_count = 0
+        for video in group:
+            views = video.get("views")
+            if views is None:
+                outlier = {
+                    "median_views": median_views, "ratio": None, "score": None,
+                    "is_outlier": False, "confidence": "none",
+                    "note": "No public view count available; no outlier claim made.",
+                }
+            elif sample_size < min_samples:
+                outlier = {
+                    "median_views": median_views, "ratio": None, "score": None,
+                    "is_outlier": False, "confidence": "insufficient",
+                    "note": "Fewer than %d videos with views on this channel; ratio withheld." % min_samples,
+                }
+            elif not median_views or median_views <= 0:
+                outlier = {
+                    "median_views": median_views, "ratio": None, "score": None,
+                    "is_outlier": False, "confidence": "none",
+                    "note": "Channel median is zero; ratio withheld.",
+                }
+            else:
+                ratio = round(float(views) / float(median_views), 3)
+                score = outlier_score(views, median_views, cap)
+                is_outlier = ratio >= threshold and views > 0
+                if is_outlier:
+                    outlier_count += 1
+                outlier = {
+                    "median_views": median_views,
+                    "ratio": ratio,
+                    "score": score,
+                    "is_outlier": is_outlier,
+                    "confidence": channel_confidence,
+                    "note": "Estimate: views / channel median over the sampled uploads.",
+                }
+            video["outlier"] = outlier
+
+        duration_known = any(v.get("duration_seconds") is not None for v in group)
+        channels.append({
+            "name": group[0].get("channel") or key,
+            "channel_id": group[0].get("channel_id") or (key if str(key).startswith("UC") else None),
+            "sources": sources,
+            "videos_sampled": len(group),
+            "views_available": sample_size,
+            "median_views": median_views,
+            "sample_size": sample_size,
+            "outlier_count": outlier_count,
+            "confidence": channel_confidence,
+            "duration_known": duration_known,
+            "note": ("Duration was available; Shorts status is an estimate by length."
+                     if duration_known else
+                     "RSS does not expose duration; Shorts status is unknown."),
+        })
+    channels.sort(key=lambda c: (c.get("views_available") or 0), reverse=True)
+    return videos, channels, warnings
+
+
+# ---------------------------------------------------------------------------
+# Hook analysis (reusable structures, not copied scripts)
+# ---------------------------------------------------------------------------
+HOOK_PATTERNS = [
+    {"id": "why", "label": "Why question", "category": "curiosity_gap",
+     "regex": r"^\s*why\b", "structure": "Why + [surprising outcome]"},
+    {"id": "how", "label": "How explanation", "category": "curiosity_gap",
+     "regex": r"^\s*how\b", "structure": "How + [mechanism] works"},
+    {"id": "what", "label": "What question", "category": "curiosity_gap",
+     "regex": r"^\s*what\b", "structure": "What + [thing] actually does"},
+    {"id": "nobody", "label": "Nobody / no one", "category": "contrarian",
+     "regex": r"^\s*(nobody|no\s+one)\b", "structure": "Nobody + [tells you / talks about] + [topic]"},
+    {"id": "stop", "label": "Direct command", "category": "pattern_interrupt",
+     "regex": r"^\s*(stop|quit|don'?t)\b", "structure": "Stop + [common action] + do this instead"},
+    {"id": "you", "label": "Second person", "category": "relatability",
+     "regex": r"^\s*you(r)?\b", "structure": "You + [recognisable behaviour]"},
+    {"id": "this", "label": "This is why", "category": "explanation",
+     "regex": r"^\s*this\s+(is\s+)?(why|how)\b", "structure": "This is why + [familiar feeling]"},
+    {"id": "secret", "label": "Secret / truth", "category": "curiosity_gap",
+     "regex": r"\b(secret|truth|real reason|hidden)\b", "structure": "The [secret/truth] about + [topic]"},
+    {"id": "number", "label": "Numbered list", "category": "listicle",
+     "regex": r"^\s*\d+\s+\w+", "structure": "[N] + [things/ways/signs] + [outcome]"},
+    {"id": "question", "label": "Question mark", "category": "question",
+     "regex": r"\?\s*$", "structure": "[Open question]?"},
+    {"id": "contrarian", "label": "Contrarian marker", "category": "contrarian",
+     "regex": r"\b(wrong|myth|lie|never|isn'?t|is not|backwards)\b",
+     "structure": "[Common belief] is wrong"},
+    {"id": "authority", "label": "Research / authority", "category": "authority",
+     "regex": r"\b(psychology|study|studies|research|science|scientists|brain)\b",
+     "structure": "[Research/psychology] explains + [behaviour]"},
+    {"id": "other", "label": "Other opening", "category": "other",
+     "regex": "", "structure": "Unclassified opening"},
+]
+
+
+def _opening(video):
+    """First 12 words of a manual transcript, else the title."""
+    transcript = video.get("transcript")
+    if transcript:
+        first = re.split(r"(?<=[.!?])\s+", str(transcript).strip())[0]
+        return " ".join(first.split()[:12])
+    return str(video.get("title") or "").strip()
+
+
+def analyse_hooks(videos, config=None):
+    """Count reusable opening patterns and their measured view ratios."""
+    config = config or default_config()
+    analysed = [v for v in (videos or []) if isinstance(v, dict) and _opening(v)]
+    has_transcripts = any(v.get("transcript") for v in analysed)
+    matched_indexes = set()
+    records = []
+
+    for pattern in HOOK_PATTERNS:
+        if not pattern["regex"]:
+            continue
+        matches = []
+        for index, video in enumerate(analysed):
+            if re.search(pattern["regex"], _opening(video), re.IGNORECASE):
+                matches.append(video)
+                matched_indexes.add(index)
+        ratios = [v["outlier"]["ratio"] for v in matches
+                  if isinstance(v.get("outlier"), dict)
+                  and v["outlier"].get("ratio") is not None]
+        scores = [v["outlier"]["score"] for v in matches
+                  if isinstance(v.get("outlier"), dict)
+                  and v["outlier"].get("score") is not None]
+        examples = []
+        for video in matches[:3]:
+            examples.append({
+                "video_id": video.get("video_id"),
+                "title": video.get("title"),
+                "views": video.get("views"),
+            })
+        records.append({
+            "id": pattern["id"],
+            "label": pattern["label"],
+            "category": pattern["category"],
+            "structure": pattern["structure"],
+            "samples": len(matches),
+            "share": round(len(matches) / float(len(analysed)), 3) if analysed else 0.0,
+            "median_ratio": round(_median(ratios), 2) if _median(ratios) is not None else None,
+            "median_outlier_score": round(_median(scores), 1) if _median(scores) is not None else None,
+            "examples": examples,
+        })
+
+    unmatched = [video for index, video in enumerate(analysed)
+                 if index not in matched_indexes]
+    records.append({
+        "id": "other",
+        "label": "Other opening",
+        "category": "other",
+        "structure": "Unclassified opening",
+        "samples": len(unmatched),
+        "share": round(len(unmatched) / float(len(analysed)), 3) if analysed else 0.0,
+        "median_ratio": None,
+        "median_outlier_score": None,
+        "examples": [{"video_id": v.get("video_id"), "title": v.get("title"),
+                      "views": v.get("views")} for v in unmatched[:3]],
+    })
+    records.sort(key=lambda r: (-r["samples"], r["id"]))
+    notes = [
+        "Patterns are reusable structures, not copied scripts.",
+        ("Opening lines use manual transcripts when supplied, otherwise titles."
+         if has_transcripts else
+         "Title-only analysis: free RSS does not provide transcripts."),
+        "A pattern with no view ratios has no measured performance claim.",
+    ]
+    return {
+        "analysed_videos": len(analysed),
+        "fields": "titles+transcript_openings" if has_transcripts else "titles",
+        "patterns": records,
+        "top": records[:5],
+        "notes": notes,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Repetition index (read-only view of Phase 1 data)
+# ---------------------------------------------------------------------------
+def load_repetition_index(content_map_path=None, state_path=None):
+    """Read content_map.json + state.json without ever writing them."""
+    content_map_path = content_map_path or (CONTENT_DIR / "content_map.json")
+    state_path = state_path or (CONTENT_DIR / "state.json")
+    blocked, statuses, last_dates = set(), {}, {}
+
+    content_map, _reason = _read_json_file(content_map_path)
+    if content_map:
+        for topic, entry in (content_map.get("topics") or {}).items():
+            if not isinstance(topic, str) or not isinstance(entry, dict):
+                continue
+            status = entry.get("status")
+            if status in BLOCKED_STATUSES or entry.get("dates"):
+                blocked.add(topic)
+            if status:
+                statuses[topic] = str(status)
+            if entry.get("last_generated"):
+                last_dates[topic] = str(entry["last_generated"])
+            for date in entry.get("dates") or []:
+                if date and (topic not in last_dates or str(date) > last_dates[topic]):
+                    last_dates[topic] = str(date)
+
+    state, _reason = _read_json_file(state_path)
+    if state:
+        for topic in state.get("used_topics") or []:
+            if isinstance(topic, str) and topic:
+                blocked.add(topic)
+        for topic in (state.get("topics_by_date") or {}).values():
+            if isinstance(topic, str) and topic:
+                blocked.add(topic)
+    return {
+        "blocked_topics": sorted(blocked),
+        "statuses": statuses,
+        "last_dates": last_dates,
+    }
+
+
+def load_bank_topics():
+    """Lazily read Mindforge BANK topics; empty list if unavailable."""
+    try:
+        import generate
+        return [str(entry["topic"]) for entry in getattr(generate, "BANK", [])
+                if isinstance(entry, dict) and entry.get("topic")]
+    except Exception:
+        return []
+
+
+# ---------------------------------------------------------------------------
+# Topic discovery + ranked recommendations
+# ---------------------------------------------------------------------------
+TOPIC_STOPWORDS = {
+    "the", "a", "an", "and", "or", "but", "of", "to", "in", "on", "for",
+    "with", "at", "by", "from", "is", "are", "was", "were", "be", "been",
+    "being", "it", "this", "that", "these", "those", "you", "your", "we",
+    "our", "they", "their", "i", "my", "me", "he", "she", "his", "her",
+    "as", "if", "then", "than", "so", "not", "no", "do", "does", "did",
+    "can", "could", "should", "would", "will", "just", "about", "into",
+    "over", "after", "before", "when", "while", "how", "what", "who",
+    "whom", "which", "all", "every", "more", "most", "very", "really",
+    "actually", "here", "there", "get", "got", "make", "makes", "made",
+    "one", "two", "new", "best", "top", "ever",
+}
+
+
+def _clean_title(title):
+    text = str(title or "")
+    text = re.sub(r"https?://\S+", " ", text)
+    text = re.sub(r"[#@]\w+", " ", text)
+    text = re.sub(r"[^0-9A-Za-z' ]+", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def topic_tokens(title):
+    tokens = re.findall(r"[A-Za-z0-9']+", _clean_title(title))
+    out = []
+    for token in tokens:
+        low = token.lower().strip("'")
+        if not low or low in TOPIC_STOPWORDS:
+            continue
+        if len(low) < 3 and not low.isdigit():
+            continue
+        out.append(low)
+    return out
+
+
+def guess_topic(title):
+    tokens = topic_tokens(title)
+    if not tokens:
+        cleaned = _clean_title(title)
+        return cleaned[:64] if cleaned else "Untitled topic"
+    topic = " ".join(tokens[:4])[:64]
+    return topic[:1].upper() + topic[1:]
+
+
+def _match_bank_topic(topic, bank_topics):
+    """Return (bank_topic, score) when the topic maps to the Mindforge bank."""
+    topic_tokens_set = set(topic_tokens(topic))
+    if not topic_tokens_set:
+        return None, 0.0
+    best, best_score = None, 0.0
+    for bank_topic in bank_topics or []:
+        bank_tokens = set(topic_tokens(bank_topic))
+        if not bank_tokens:
+            continue
+        if topic.strip().lower() == str(bank_topic).strip().lower():
+            return bank_topic, 1.0
+        intersection = len(topic_tokens_set & bank_tokens)
+        if not intersection:
+            continue
+        jaccard = intersection / float(len(topic_tokens_set | bank_tokens))
+        containment = intersection / float(min(len(topic_tokens_set), len(bank_tokens)))
+        score = max(jaccard, containment * 0.9)
+        if score > best_score:
+            best, best_score = bank_topic, score
+    if best_score >= 0.5:
+        return best, round(best_score, 3)
+    return None, round(best_score, 3)
+
+
+def _niche_vocab(config, bank_topics=None):
+    """Niche vocabulary from the niche text + keywords only.
+
+    Bank topics are deliberately excluded: otherwise every bank topic would
+    score 100 on niche fit simply by being in the bank.
+    """
+    vocab = set(topic_tokens(config.get("niche") or ""))
+    for keyword in config.get("niche_keywords") or []:
+        vocab |= set(topic_tokens(keyword))
+    return vocab
+
+
+def _niche_score(topic, vocab, bank_match=False):
+    tokens = set(topic_tokens(topic))
+    if not tokens or not vocab:
+        return 0.0
+    overlap = len(tokens & vocab) / float(len(tokens))
+    score = 100.0 * overlap
+    if bank_match:
+        score = min(100.0, score + 40.0)
+    return round(_clamp(score), 1)
+
+
+def _weighted_final(audience, recency, outlier, niche, repetition_penalty, weights):
+    """Weighted average over available components; missing data is skipped."""
+    pairs = [
+        (weights.get("audience_interest", 0.0), audience),
+        (weights.get("recency", 0.0), recency),
+        (weights.get("outlier", 0.0), outlier),
+        (weights.get("niche_relevance", 0.0), niche),
+        (weights.get("repetition_penalty", 0.0),
+         100.0 - repetition_penalty if repetition_penalty is not None else None),
+    ]
+    available = [(weight, score) for weight, score in pairs
+                 if score is not None and weight > 0]
+    if not available:
+        return 0.0
+    total_weight = sum(weight for weight, _score in available)
+    if total_weight <= 0:
+        return 0.0
+    return round(_clamp(sum(weight * score for weight, score in available)
+                        / total_weight), 1)
+
+
+def _topic_row(topic, group, config, repetition, bank_topics, vocab,
+               global_max_median, now):
+    weights = config["weights"]
+    half_life = float(config["limits"]["recency_half_life_days"])
+    views_list = [v.get("views") for v in group if v.get("views") is not None]
+    median_views = _median(views_list)
+    outlier_scores = [v["outlier"]["score"] for v in group
+                      if isinstance(v.get("outlier"), dict)
+                      and v["outlier"].get("score") is not None]
+    outlier_count = sum(1 for v in group
+                        if isinstance(v.get("outlier"), dict)
+                        and v["outlier"].get("is_outlier"))
+
+    audience = None
+    if median_views is not None and global_max_median and global_max_median > 0:
+        audience = round(_clamp(100.0 * math.log1p(max(0.0, median_views))
+                                / math.log1p(global_max_median)), 1)
+
+    published = [_parse_dt(v.get("published_at")) for v in group]
+    published = [d for d in published if d is not None]
+    newest = max(published) if published else None
+    recency = None
+    if newest is not None:
+        age_days = max(0.0, (now - newest).total_seconds() / 86400.0)
+        recency = round(_clamp(100.0 * (0.5 ** (age_days / half_life))), 1)
+
+    outlier_component = round(_clamp(max(outlier_scores)), 1) if outlier_scores else None
+    explicit_bank = next((v.get("bank_topic") for v in group
+                          if v.get("bank_topic")), None)
+    if explicit_bank and explicit_bank in (bank_topics or []):
+        bank_topic, bank_score = explicit_bank, 1.0
+    else:
+        bank_topic, bank_score = _match_bank_topic(topic, bank_topics)
+    in_bank = bank_topic is not None
+    blocked = bool(bank_topic and bank_topic in set(repetition.get("blocked_topics") or []))
+    repetition_penalty = 100.0 if blocked else 0.0
+    niche = _niche_score(topic, vocab, bank_match=in_bank)
+    final = _weighted_final(audience, recency, outlier_component, niche,
+                            repetition_penalty, weights)
+
+    if len(views_list) >= 3:
+        confidence = "high"
+    elif len(views_list) >= 1:
+        confidence = "medium"
+    else:
+        confidence = "low"
+
+    ordered = sorted(group, key=lambda v: (
+        v.get("views") if v.get("views") is not None else -1,
+        str(v.get("published_at") or "")), reverse=True)
+    source_titles, video_ids = [], []
+    for video in ordered:
+        title = str(video.get("title") or "").strip()
+        if title and title not in source_titles and len(source_titles) < 3:
+            source_titles.append(title)
+        video_id = video.get("video_id")
+        if video_id and video_id not in video_ids and len(video_ids) < 5:
+            video_ids.append(video_id)
+
+    reasons = []
+    reasons.append("Aggregated from %d public video(s); %d have view counts."
+                   % (len(group), len(views_list)))
+    if audience is not None:
+        reasons.append("Relative audience interest %.1f/100 (log-scaled view proxy)." % audience)
+    if outlier_component is not None:
+        best = max((v["outlier"]["ratio"] for v in group
+                    if isinstance(v.get("outlier"), dict)
+                    and v["outlier"].get("ratio") is not None), default=None)
+        reasons.append("Best outlier score %.1f/100 at %sx the channel median."
+                       % (outlier_component, best))
+    if recency is not None:
+        reasons.append("Recency %.1f/100; newest sampled upload %s."
+                       % (recency, _iso(newest)))
+    reasons.append("Niche fit %.1f/100 from keyword overlap with the Mindforge niche." % niche)
+    if in_bank:
+        reasons.append("Maps to bank topic '%s' (match %.2f); eligible for generation."
+                       % (bank_topic, bank_score))
+    else:
+        reasons.append("No Mindforge bank topic matched; informational only.")
+    if blocked:
+        reasons.append("Repetition risk: '%s' is already marked %s; excluded from generation."
+                       % (bank_topic,
+                          repetition.get("statuses", {}).get(bank_topic, "used")))
+    if not views_list:
+        reasons.append("No public view counts were available; scores are incomplete.")
+
+    return {
+        "rank": None,
+        "topic": topic,
+        "bank_topic": bank_topic,
+        "bank_match_score": bank_score,
+        "in_bank": in_bank,
+        "blocked": blocked,
+        "scores": {
+            "audience_interest": audience,
+            "recency": recency,
+            "outlier": outlier_component,
+            "niche_relevance": niche,
+            "repetition_penalty": repetition_penalty,
+            "repetition_freedom": round(100.0 - repetition_penalty, 1),
+            "final": final,
+        },
+        "confidence": confidence,
+        "evidence": {
+            "videos": len(group),
+            "views_known": len(views_list),
+            "outliers": outlier_count,
+            "channels": len({str(v.get("channel_id") or v.get("channel") or "unknown")
+                             for v in group}),
+            "median_views": median_views,
+            "newest_published_at": _iso(newest) if newest else None,
+        },
+        "source_titles": source_titles,
+        "video_ids": video_ids,
+        "reasons": reasons,
+    }
+
+
+def rank_topics(videos, config=None, repetition=None, bank_topics=None, now=None):
+    """Rank topic clusters with an explained, evidence-weighted score."""
+    config = config or default_config()
+    repetition = repetition or load_repetition_index()
+    bank_topics = bank_topics if bank_topics is not None else load_bank_topics()
+    now = now or _utcnow()
+
+    videos = [dict(v) for v in (videos or []) if isinstance(v, dict)]
+    if any("outlier" not in v for v in videos):
+        videos, _channels, _warnings = analyse_outliers(videos, config)
+
+    groups = {}
+    for video in videos:
+        tokens = topic_tokens(video.get("title"))
+        if not tokens:
+            continue
+        key = " ".join(tokens[:3])
+        groups.setdefault(key, []).append(video)
+
+    prepared = []
+    for group in groups.values():
+        best = max(group, key=lambda v: (
+            v.get("views") if v.get("views") is not None else -1,
+            str(v.get("published_at") or "")))
+        display = guess_topic(best.get("title"))
+        medians = _median([v.get("views") for v in group
+                           if v.get("views") is not None])
+        prepared.append((display, group, medians))
+    global_max_median = max((m for _t, _g, m in prepared if m is not None), default=None)
+
+    vocab = _niche_vocab(config, bank_topics)
+    rows = []
+    for display, group, _median_value in prepared:
+        rows.append(_topic_row(display, group, config, repetition, bank_topics,
+                               vocab, global_max_median, now))
+
+    rows.sort(key=lambda row: (
+        -(row["scores"]["final"] or 0.0),
+        -(row["scores"]["outlier"] or 0.0),
+        row["topic"].lower()))
+
+    kept = []
+    for row in rows:
+        tokens = set(topic_tokens(row["topic"]))
+        duplicate = None
+        for existing in kept:
+            if _jaccard(tokens, set(topic_tokens(existing["topic"]))) >= 0.8:
+                duplicate = existing
+                break
+        if duplicate is not None:
+            duplicate["merged_count"] = duplicate.get("merged_count", 1) + 1
+            duplicate.setdefault("merged_topics", []).append(row["topic"])
+            continue
+        kept.append(row)
+    for index, row in enumerate(kept, 1):
+        row["rank"] = index
+    return kept
+
+
+def rank_bank_fallback(bank_topics, config=None, repetition=None, now=None):
+    """Offline recommendations from unused Mindforge bank topics only.
+
+    No view numbers are invented: audience/outlier/recency stay null and every
+    row is clearly labelled `offline_bank_fallback` with low confidence.
+    """
+    config = config or default_config()
+    repetition = repetition or load_repetition_index()
+    bank_topics = bank_topics if bank_topics is not None else load_bank_topics()
+    blocked = set(repetition.get("blocked_topics") or [])
+    vocab = _niche_vocab(config, bank_topics)
+    weights = config["weights"]
+    rows = []
+
+    for bank_topic in bank_topics:
+        if bank_topic in blocked:
+            continue
+        niche = _niche_score(bank_topic, vocab, bank_match=True)
+        final = _weighted_final(None, None, None, niche, 0.0, weights)
+        rows.append({
+            "rank": None,
+            "topic": bank_topic,
+            "bank_topic": bank_topic,
+            "bank_match_score": 1.0,
+            "in_bank": True,
+            "blocked": False,
+            "scores": {
+                "audience_interest": None,
+                "recency": None,
+                "outlier": None,
+                "niche_relevance": niche,
+                "repetition_penalty": 0.0,
+                "repetition_freedom": 100.0,
+                "final": final,
+            },
+            "confidence": "low",
+            "evidence": {
+                "videos": 0, "views_known": 0, "outliers": 0, "channels": 0,
+                "median_views": None, "newest_published_at": None,
+            },
+            "source_titles": [],
+            "video_ids": [],
+            "reasons": [
+                "Offline fallback: no public video data was available.",
+                "Ranked from unused Mindforge bank topics by niche fit and repetition only.",
+                "No view statistics were available; this is a low-confidence suggestion.",
+            ],
+            "source": "offline_bank_fallback",
+        })
+
+    rows.sort(key=lambda row: (-(row["scores"]["final"] or 0.0), row["topic"].lower()))
+    for index, row in enumerate(rows, 1):
+        row["rank"] = index
+    return rows
+
+
+# ---------------------------------------------------------------------------
+# Report orchestration
+# ---------------------------------------------------------------------------
+def _history_summary(report):
+    return {
+        "generated_at": report.get("generated_at"),
+        "mode": report.get("mode"),
+        "data_quality": report.get("data_quality"),
+        "videos_total": (report.get("stats") or {}).get("videos_total", 0),
+        "views_available": (report.get("stats") or {}).get("videos_with_views", 0),
+        "outliers": (report.get("stats") or {}).get("outliers", 0),
+        "channels": (report.get("stats") or {}).get("channels", 0),
+        "top_topics": [
+            {
+                "topic": topic.get("topic"),
+                "bank_topic": topic.get("bank_topic"),
+                "in_bank": topic.get("in_bank"),
+                "final": (topic.get("scores") or {}).get("final"),
+            }
+            for topic in (report.get("topics") or [])[:5]
+        ],
+        "warnings": len(report.get("warnings") or []),
+    }
+
+
+def save_report(report, latest_path, history_path, config):
+    """Write latest.json + append to research_history.json, atomically."""
+    _backup_if_corrupt(latest_path)
+    _atomic_write_json(latest_path, report)
+
+    data, reason = _read_json_file(history_path)
+    if data is None:
+        if reason not in (None, "missing"):
+            _backup_if_corrupt(history_path)
+        data = {
+            "version": 1,
+            "channel": report.get("channel"),
+            "notes": ["Append-only log of research runs. Safe to delete."],
+            "runs": [],
+        }
+    if not isinstance(data.get("runs"), list):
+        data["runs"] = []
+    data["runs"].append(_history_summary(report))
+    limit = max(1, _as_int(config["limits"].get("history_limit"), 90))
+    data["runs"] = data["runs"][-limit:]
+    data["version"] = _as_int(data.get("version"), 1) or 1
+    data["channel"] = data.get("channel") or report.get("channel")
+    data["updated_at"] = report.get("generated_at")
+    _atomic_write_json(history_path, data)
+    return Path(latest_path), Path(history_path)
+
+
+def run_research(offline=False, config_path=None, outdir=None, history_path=None,
+                 manual_path=None, date_str=None, persist=True, http_get=None,
+                 http_get_json=None, content_map_path=None, state_path=None,
+                 now=None, env=None):
+    """Run the whole research pipeline. Never raises for data/network issues.
+
+    Returns the report dict. When `persist` is true it writes
+    `<outdir>/latest.json` and appends to the research history file.
+    """
+    config = load_config(config_path)
+    now = now or _utcnow()
+    env = env if env is not None else os.environ
+    api_key = str(env.get("YOUTUBE_DATA_API_KEY") or "").strip()
+    warnings, notes, videos = [], [], []
+
+    competitors = list(config.get("competitors") or [])
+    timeout = config["limits"]["timeout_seconds"]
+
+    # --- manual / offline candidates ---------------------------------------
+    manual = []
+    manual_summary = {"ok": True, "used": False, "count": 0,
+                      "warnings": [], "note": ""}
+    if config["sources"].get("manual"):
+        manual, manual_warnings = load_manual_candidates(manual_path, config)
+        videos.extend(manual)
+        warnings.extend(manual_warnings)
+        manual_summary.update({
+            "used": bool(manual),
+            "count": len(manual),
+            "warnings": manual_warnings[:20],
+        })
+    else:
+        manual_summary["note"] = "Manual candidates disabled in config."
+
+    # --- free RSS ----------------------------------------------------------
+    rss_summary = {
+        "ok": True, "used": False, "channels_configured": len(competitors),
+        "channels_ok": 0, "channels_failed": 0, "errors": [], "note": "",
+    }
+    if not config["sources"].get("rss"):
+        rss_summary["note"] = "RSS disabled in config."
+    elif offline:
+        rss_summary["note"] = "Offline mode: RSS was not requested."
+    elif not competitors:
+        rss_summary["note"] = (
+            "No competitors configured. Add public channel_id values to "
+            "content/research_config.json.")
+    else:
+        for channel in competitors:
+            channel_videos, error = fetch_rss(channel, config, http_get=http_get)
+            if error:
+                rss_summary["channels_failed"] += 1
+                rss_summary["errors"].append("%s: %s" % (channel["channel_id"], error))
+                warnings.append("RSS failed for %s (%s)." % (channel["channel_id"], error))
+            else:
+                rss_summary["channels_ok"] += 1
+                if channel_videos:
+                    rss_summary["used"] = True
+                    videos.extend(channel_videos)
+        rss_summary["ok"] = rss_summary["channels_failed"] == 0
+
+    # --- optional Data API -------------------------------------------------
+    api_summary = {
+        "ok": True, "used": False, "reason": None, "channels_ok": 0,
+        "channels_failed": 0, "discovery_used": False, "queries_used": 0,
+        "errors": [], "note": "",
+        "quota_note": "playlistItems/videos = 1 unit per call; search = 100 units per query.",
+    }
+    if not config["sources"].get("youtube_api") or not config["request"].get("api_enabled"):
+        api_summary["reason"] = "disabled"
+        api_summary["note"] = "YouTube Data API disabled in config."
+    elif offline:
+        api_summary["reason"] = "offline"
+        api_summary["note"] = "Offline mode: API was not requested."
+    elif not api_key:
+        api_summary["reason"] = "no_api_key"
+        api_summary["note"] = (
+            "YOUTUBE_DATA_API_KEY is not set. Free RSS + manual candidates are "
+            "used instead; this is optional.")
+    else:
+        for channel in competitors:
+            channel_videos, error = fetch_api_channel(
+                channel, config, api_key=api_key, http_get_json=http_get_json)
+            if error:
+                api_summary["channels_failed"] += 1
+                api_summary["errors"].append("%s: %s" % (channel["channel_id"], error))
+                warnings.append("API failed for %s (%s)." % (channel["channel_id"], error))
+            else:
+                api_summary["channels_ok"] += 1
+            # A partial malformed response can still yield usable videos; keep
+            # them even though the channel is counted as failed/warned above.
+            if channel_videos:
+                api_summary["used"] = True
+                videos.extend(channel_videos)
+        if config["discovery"].get("enabled"):
+            found, errors, queries_used = discover_via_api(
+                config, api_key=api_key, http_get_json=http_get_json)
+            api_summary["queries_used"] = queries_used
+            api_summary["discovery_used"] = queries_used > 0
+            if found:
+                api_summary["used"] = True
+                videos.extend(found)
+            if errors:
+                api_summary["errors"].extend(errors)
+                warnings.extend("Discovery: %s" % item for item in errors)
+        elif not competitors:
+            api_summary["note"] = (
+                "API key present, but no competitors are configured and "
+                "keyword discovery is disabled.")
+        api_summary["ok"] = (api_summary["channels_failed"] == 0
+                             and not api_summary["errors"])
+
+    # --- analysis ----------------------------------------------------------
+    videos = dedupe_videos(videos)
+    videos, channels, outlier_warnings = analyse_outliers(videos, config)
+    warnings.extend(outlier_warnings)
+
+    outliers = [video for video in videos
+                if isinstance(video.get("outlier"), dict)
+                and video["outlier"].get("is_outlier")]
+    outliers.sort(key=lambda video: (
+        video["outlier"].get("score") or 0.0,
+        video.get("views") or 0), reverse=True)
+
+    hooks = analyse_hooks(videos, config)
+    repetition = load_repetition_index(content_map_path, state_path)
+    bank_topics = load_bank_topics()
+
+    topics = rank_topics(videos, config, repetition, bank_topics, now)
+    if not topics:
+        topics = rank_bank_fallback(bank_topics, config, repetition, now)
+        if topics:
+            notes.append(
+                "No usable public video data; recommendations fall back to "
+                "unused Mindforge bank topics with null statistics.")
+
+    max_topics = config["limits"]["max_recommendations"]
+    topics = topics[:max_topics]
+    recommendations = [topic for topic in topics
+                       if topic.get("in_bank") and not topic.get("blocked")]
+
+    views_available = sum(1 for video in videos if video.get("views") is not None)
+    if views_available >= 10 and outliers:
+        data_quality = "high"
+    elif views_available >= 3:
+        data_quality = "medium"
+    elif videos:
+        data_quality = "low"
+    else:
+        data_quality = "none"
+
+    network_used = bool(rss_summary["used"] or api_summary["used"])
+    if offline:
+        mode = "offline"
+    elif network_used:
+        mode = "online"
+    elif manual:
+        mode = "manual"
+    else:
+        mode = "offline"
+
+    if not competitors:
+        notes.append(
+            "No competitor channels configured. Add public channel IDs to "
+            "content/research_config.json or add manual candidates.")
+    if not api_key:
+        notes.append(
+            "No YOUTUBE_DATA_API_KEY: durations and keyword discovery are "
+            "unavailable. View counts from RSS are still real public data.")
+    notes.extend([
+        "Outlier score = 100 * log(views / channel median) / log(cap), "
+        "clamped 0-100; a 3x video scores about 61, a 6x video scores 100.",
+        "RSS exposes views but not duration, so Shorts status is unknown "
+        "unless the optional API supplied duration.",
+        "Only topics with in_bank=true and no repetition block may influence "
+        "Phase 1 generation; everything else is informational.",
+        "Estimates are labelled. Missing statistics stay null and are never guessed.",
+    ])
+
+    max_videos = config["limits"]["max_videos"]
+    report = {
+        "schema_version": SCHEMA_VERSION,
+        "generated_at": _iso(now),
+        "run_for_date": date_str or _iso(now)[:10],
+        "channel": config.get("channel"),
+        "niche": config.get("niche"),
+        "mode": mode,
+        "data_quality": data_quality,
+        "estimate_notice": (
+            "All view-derived numbers are estimates calculated from public "
+            "data available at run time. Missing statistics are null, never "
+            "invented. A title alone is never treated as proof of virality."),
+        "config": {
+            "thresholds": config["thresholds"],
+            "weights": config["weights"],
+            "limits": {
+                "last_n": config["limits"]["last_n"],
+                "min_samples_for_outlier": config["limits"]["min_samples_for_outlier"],
+                "max_recommendations": config["limits"]["max_recommendations"],
+                "recency_half_life_days": config["limits"]["recency_half_life_days"],
+                "outlier_score_cap": config["limits"]["outlier_score_cap"],
+            },
+            "niche_keywords": config["niche_keywords"],
+            "competitors_configured": len(competitors),
+            "discovery_enabled": bool(config["discovery"].get("enabled")),
+            "api_key_present": bool(api_key),
+        },
+        "sources": {
+            "rss": rss_summary,
+            "youtube_api": api_summary,
+            "manual": manual_summary,
+        },
+        "stats": {
+            "videos_total": len(videos),
+            "videos_with_views": views_available,
+            "videos_with_duration": sum(1 for video in videos
+                                        if video.get("duration_seconds") is not None),
+            "videos_truncated": max(0, len(videos) - max_videos),
+            "channels": len(channels),
+            "outliers": len(outliers),
+            "topics": len(topics),
+            "recommendations": len(recommendations),
+            "manual_candidates": len(manual),
+        },
+        "channels": channels,
+        "videos": videos[:max_videos],
+        "outliers": outliers[:50],
+        "hooks": hooks,
+        "topics": topics,
+        "recommendations": recommendations,
+        "warnings": warnings[:50],
+        "notes": notes,
+    }
+
+    if persist:
+        latest_path = Path(outdir or RESEARCH_DIR) / "latest.json"
+        history_target = Path(history_path or RESEARCH_HISTORY_FILE)
+        try:
+            saved_latest, saved_history = save_report(
+                report, latest_path, history_target, config)
+            report["output"] = {
+                "latest": str(saved_latest),
+                "history": str(saved_history),
+            }
+        except OSError as exc:
+            message = "Could not persist research output (%s)." % exc
+            warnings.append(message)
+            report["warnings"] = warnings[:50]
+            print("[warn] %s" % message, file=sys.stderr)
+    return report
+
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Mindforge viral research engine (free RSS + optional API).")
+    parser.add_argument("--offline", action="store_true",
+                        help="do not touch the network")
+    parser.add_argument("--config", help="path to research_config.json")
+    parser.add_argument("--outdir", help="directory for latest.json")
+    parser.add_argument("--history", help="path to research_history.json")
+    parser.add_argument("--manual", help="path to manual_candidates.json")
+    parser.add_argument("--date", help="label this run with a date (YYYY-MM-DD)")
+    parser.add_argument("--no-persist", action="store_true",
+                        help="build the report without writing files")
+    parser.add_argument("--json", action="store_true",
+                        help="print the full report as JSON")
+    args = parser.parse_args(argv)
+
+    outdir = Path(args.outdir) if args.outdir else RESEARCH_DIR
+    history_path = args.history
+    if not history_path:
+        history_path = (outdir / "research_history.json"
+                        if args.outdir else RESEARCH_HISTORY_FILE)
+
+    report = run_research(
+        offline=args.offline,
+        config_path=args.config,
+        outdir=outdir,
+        history_path=history_path,
+        manual_path=args.manual,
+        date_str=args.date,
+        persist=not args.no_persist,
+    )
+
+    if args.json:
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return 0
+
+    stats = report.get("stats") or {}
+    print("[ok] research (%s, quality=%s): %d videos, %d outliers, %d topics"
+          % (report.get("mode"), report.get("data_quality"),
+             stats.get("videos_total", 0), stats.get("outliers", 0),
+             stats.get("topics", 0)))
+    if report.get("output"):
+        print("     -> %s" % report["output"]["latest"])
+        print("     -> %s" % report["output"]["history"])
+    for topic in (report.get("recommendations") or [])[:3]:
+        print("     #%d %s (final %.1f, confidence %s)"
+              % (topic.get("rank") or 0, topic.get("topic"),
+                 (topic.get("scores") or {}).get("final") or 0.0,
+                 topic.get("confidence")))
+    if not report.get("recommendations"):
+        print("     (no in-bank recommendations; Phase 1 fallback will be used)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

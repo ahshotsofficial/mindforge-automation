@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "channel": "Mindforge",
+  "updated_at": null,
+  "notes": [
+    "Append-only log of research runs. Safe to delete; it is never read by generation.",
+    "Each entry is a small summary, not a full report. Full snapshots live in content/research/latest.json."
+  ],
+  "runs": []
+}

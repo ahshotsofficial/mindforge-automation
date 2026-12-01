@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "channel": "Mindforge",
+  "niche": "psychology / human behavior explainers",
+  "niche_keywords": [
+    "psychology",
+    "brain",
+    "behavior",
+    "behaviour",
+    "mind",
+    "habit",
+    "motivation",
+    "emotion",
+    "focus",
+    "memory",
+    "decision",
+    "bias",
+    "productivity",
+    "self improvement",
+    "mental health",
+    "neuroscience",
+    "procrastination",
+    "attention",
+    "relationships",
+    "confidence"
+  ],
+  "competitors": [],
+  "limits": {
+    "last_n": 30,
+    "rss_entries_per_channel": 15,
+    "min_samples_for_outlier": 3,
+    "timeout_seconds": 12,
+    "max_recommendations": 10,
+    "history_limit": 90,
+    "recency_half_life_days": 30,
+    "outlier_score_cap": 6.0,
+    "max_videos": 200
+  },
+  "thresholds": {
+    "outlier_multiple": 3.0,
+    "shorts_only": false,
+    "max_seconds": 180
+  },
+  "weights": {
+    "audience_interest": 0.3,
+    "recency": 0.2,
+    "outlier": 0.25,
+    "niche_relevance": 0.15,
+    "repetition_penalty": 0.1
+  },
+  "sources": {
+    "rss": true,
+    "youtube_api": true,
+    "manual": true
+  },
+  "discovery": {
+    "enabled": false,
+    "queries": [
+      "psychology shorts",
+      "human behavior explained"
+    ],
+    "max_queries": 1,
+    "max_results": 10
+  },
+  "request": {
+    "user_agent": "mindforge-research/1.0 (+free public RSS/API research)",
+    "api_enabled": true
+  },
+  "_notes": [
+    "Free mode: public channel RSS needs only a channel_id. No key, no quota.",
+    "Optional mode: set YOUTUBE_DATA_API_KEY for durations and keyword discovery. Never commit the key.",
+    "competitors is intentionally empty so a fresh checkout never touches the network. Add public channel IDs to enable competitor research.",
+    "discovery.enabled is false because search.list costs 100 quota units per query.",
+    "shorts_only cannot be enforced from RSS because RSS has no duration; the report labels this limitation."
+  ]
+}

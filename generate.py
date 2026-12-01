@@ -44,6 +44,14 @@ HOOK_BANK_FILE = CONTENT_DIR / "hook_bank.json"
 CONTENT_MAP_FILE = CONTENT_DIR / "content_map.json"
 PROMPTS_DIR = ROOT / "prompts"
 
+# Phase 2: optional research interface. generate.py only ever READS this file;
+# research.py owns all writes. Missing/stale/corrupt data simply falls back to
+# the deterministic Phase 1 selection below.
+RESEARCH_LATEST_FILE = CONTENT_DIR / "research" / "latest.json"
+RESEARCH_SCHEMA_VERSION = 1
+RESEARCH_MAX_AGE_DAYS = 3
+RESEARCH_ENV_VAR = "MF_RESEARCH"
+
 # ---------------------------------------------------------------------------
 # Content bank: 48 evergreen psychology concepts.
 # Each entry feeds the 5-scene template engine. 48 topics x multiple title/hook
@@ -656,6 +664,8 @@ def load_content_map(state=None):
                     "topic": str(item["topic"]),
                     "hook_id": item.get("hook_id"),
                 }
+                if item.get("source"):
+                    cmap["date_index"][str(d)]["source"] = str(item["source"])
 
     # --- legacy state.json merge (never forget an already-used topic) ------
     if isinstance(state, dict):
@@ -707,6 +717,131 @@ def fill_prompt(template, **variables):
     """Replace {{name}} placeholders; unknown placeholders become empty."""
     return re.sub(r"\{\{(\w+)\}\}",
                   lambda m: str(variables.get(m.group(1), "")), template)
+
+
+# ---------------------------------------------------------------------------
+# Phase 2: optional research interface (read-only, fail-soft)
+# ---------------------------------------------------------------------------
+def _research_enabled():
+    raw = os.environ.get(RESEARCH_ENV_VAR)
+    if raw is None:
+        return True
+    return str(raw).strip().lower() not in {
+        "0", "false", "off", "no", "none", "disabled"}
+
+
+def _parse_research_time(text):
+    if not text:
+        return None
+    raw = str(text).strip()
+    if not raw:
+        return None
+    candidate = raw[:-1] + "+00:00" if raw.endswith("Z") else raw
+    try:
+        value = datetime.fromisoformat(candidate)
+    except ValueError:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def load_research_recommendations(now=None):
+    """Return (research_report, reason). Never raises.
+
+    The gate is intentionally strict: schema v1, fresh timestamp, and at least
+    one topic. Anything else returns (None, reason) and Phase 1 continues.
+    """
+    if not _research_enabled():
+        return None, "disabled"
+    try:
+        path = Path(RESEARCH_LATEST_FILE)
+        if not path.exists():
+            return None, "missing"
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError, ValueError) as exc:
+        print(f"[warn] research latest.json unreadable ({exc}); using Phase 1.",
+              file=sys.stderr)
+        return None, "invalid"
+    if not isinstance(data, dict):
+        return None, "invalid"
+    if _as_int(data.get("schema_version"), 0) != RESEARCH_SCHEMA_VERSION:
+        return None, "schema_mismatch"
+    generated = _parse_research_time(data.get("generated_at"))
+    if generated is None:
+        return None, "no_timestamp"
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=timezone.utc)
+    age_days = (current - generated).total_seconds() / 86400.0
+    if age_days > RESEARCH_MAX_AGE_DAYS:
+        return None, "stale"
+    if age_days < -1.0:
+        return None, "future_timestamp"
+    topics = data.get("topics")
+    if not isinstance(topics, list) or not topics:
+        return None, "no_topics"
+    return data, "ok"
+
+
+def _blocked_topics(state, cmap):
+    """Topics that must not be picked again (shared by both selectors)."""
+    blocked = set(state.get("used_topics") or [])
+    blocked |= set((state.get("topics_by_date") or {}).values())
+    for topic, entry in (cmap.get("topics") or {}).items():
+        if entry.get("status") in BLOCKED_STATUSES or entry.get("dates"):
+            blocked.add(topic)
+    return blocked
+
+
+def _research_pick(state, cmap):
+    """Pick the best fresh in-bank research topic, or None."""
+    report, _reason = load_research_recommendations()
+    if report is None:
+        return None
+    bank_index = {item["topic"]: i for i, item in enumerate(BANK)}
+    blocked = _blocked_topics(state, cmap)
+    for row in report.get("topics") or []:
+        if not isinstance(row, dict) or row.get("in_bank") is not True:
+            continue
+        if row.get("blocked") is True:
+            continue
+        topic = row.get("bank_topic")
+        if not isinstance(topic, str):
+            continue
+        index = bank_index.get(topic)
+        if index is None or topic in blocked:
+            continue
+        mode = str(report.get("mode") or "unknown")
+        return index, f"research:{mode}"
+    return None
+
+
+def _pick_topic_with_source(state, date_str):
+    """4-tuple variant of pick_topic: (index, used, mode, source).
+
+    `pick_topic` keeps its original 3-tuple contract for Phase 1 callers.
+    """
+    cmap = load_content_map(state)
+    used = set(state.get("used_topics") or [])
+
+    # A date that already has a recorded topic keeps that topic + source, so
+    # --force stays idempotent even when research data changed meanwhile.
+    index = (cmap.get("date_index") or {}).get(date_str)
+    if isinstance(index, dict) and index.get("topic"):
+        for i, item in enumerate(BANK):
+            if item["topic"] == index["topic"]:
+                status = (cmap["topics"].get(index["topic"]) or {}).get("status")
+                mode = "remix" if status == "remix" else "fresh"
+                return i, sorted(used), mode, str(index.get("source") or "phase1")
+
+    picked = _research_pick(state, cmap)
+    if picked is not None:
+        research_index, source = picked
+        return research_index, sorted(used), "fresh", source
+
+    bank_index, used_list, mode = pick_topic(state, date_str)
+    return bank_index, used_list, mode, "phase1"
 
 
 # ---------------------------------------------------------------------------
@@ -772,11 +907,7 @@ def pick_topic(state, date_str):
                 mode = "remix" if status == "remix" else "fresh"
                 return i, sorted(used), mode
 
-    blocked = set(used)
-    blocked |= set((state.get("topics_by_date") or {}).values())
-    for topic, entry in (cmap.get("topics") or {}).items():
-        if entry.get("status") in BLOCKED_STATUSES or entry.get("dates"):
-            blocked.add(topic)
+    blocked = _blocked_topics(state, cmap)
 
     seed = int(hashlib.sha256(date_str.encode()).hexdigest()[:8], 16)
     available = [i for i in range(len(BANK)) if BANK[i]["topic"] not in blocked]
@@ -828,7 +959,7 @@ def generate_package(date_str):
     """
     state = load_state()
     cmap = load_content_map(state)
-    idx, used, mode = pick_topic(state, date_str)
+    idx, used, mode, source = _pick_topic_with_source(state, date_str)
     entry = BANK[idx]
     seed = int(hashlib.sha256((date_str + entry["topic"]).encode()).hexdigest()[:8], 16)
     rng = random.Random(seed)
@@ -954,7 +1085,8 @@ def generate_package(date_str):
         pkg["narration"] = narrator.build_narration(pkg)
     except Exception:
         pkg["narration"] = []
-    return pkg, {"topic_index": idx, "mode": mode, "hook_id": hook_id}
+    return pkg, {"topic_index": idx, "mode": mode, "hook_id": hook_id,
+                 "source": source}
 
 
 def build_package(date_str):
@@ -994,7 +1126,11 @@ def record_generation(state, cmap, hook_bank, date_str, pkg, meta):
     entry["last_generated"] = date_str
     if meta.get("hook_id") and meta["hook_id"] not in entry["hook_ids"]:
         entry["hook_ids"].append(meta["hook_id"])
-    cmap["date_index"][date_str] = {"topic": topic, "hook_id": meta.get("hook_id")}
+    cmap["date_index"][date_str] = {
+        "topic": topic,
+        "hook_id": meta.get("hook_id"),
+        "source": meta.get("source") or "phase1",
+    }
 
     # Hook usage: used_dates is the source of truth, counters stay consistent.
     # Removing this date from every hook first makes regeneration idempotent.
@@ -1207,7 +1343,7 @@ def run_for_date(date_str, force=False):
     save_content_map(cmap)
     save_hook_bank(hook_bank)
 
-    print(f"[ok] {date_str}: {pkg['topic']} ({meta['mode']}, hook {meta.get('hook_id')})")
+    print(f"[ok] {date_str}: {pkg['topic']} ({meta['mode']}, hook {meta.get('hook_id')}, src={meta.get('source')})")
     print(f"     -> {md_path}")
     print(f"     -> {json_path}")
     return 0
