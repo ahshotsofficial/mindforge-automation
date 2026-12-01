@@ -11,9 +11,14 @@ Generates one 60-second psychology video package per day:
 
 Output:  content/YYYY-MM-DD.md  +  content/YYYY-MM-DD.json
 State:   content/state.json   (used topics + per-date topic map, so nothing repeats)
+Data:    content/hook_bank.json   (categorised hooks + usage + perf slots)
+         content/content_map.json (permanent topic status: proven/made/remix/skipped)
+Prompts: prompts/*.md             (optional external prompt templates)
 
 Runs with ZERO external dependencies (Python 3.8+ stdlib only), so it works
-flawlessly in GitHub Actions with no pip install step.
+flawlessly in GitHub Actions with no pip install step. Every data file is
+optional: if one is missing or corrupt, the built-in defaults are used and the
+daily run still succeeds.
 
 Optional: set OPENAI_API_KEY to have an LLM write the copy instead of the
 built-in template engine. Falls back to the local engine automatically.
@@ -23,6 +28,7 @@ import hashlib
 import json
 import os
 import random
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -34,6 +40,9 @@ ROOT = Path(__file__).resolve().parent
 CONTENT_DIR = ROOT / "content"
 CONTENT_DIR.mkdir(exist_ok=True)
 STATE_FILE = CONTENT_DIR / "state.json"
+HOOK_BANK_FILE = CONTENT_DIR / "hook_bank.json"
+CONTENT_MAP_FILE = CONTENT_DIR / "content_map.json"
+PROMPTS_DIR = ROOT / "prompts"
 
 # ---------------------------------------------------------------------------
 # Content bank: 48 evergreen psychology concepts.
@@ -461,6 +470,246 @@ MD_TAGS = [
 ]
 
 # ---------------------------------------------------------------------------
+# Phase 1 data files: hook bank, content map, prompt templates
+# ---------------------------------------------------------------------------
+# Topic statuses. "made", "proven" and "remix" mean "do not pick this again
+# unless the whole bank is exhausted"; "skipped" stays available.
+CONTENT_STATUSES = ("proven", "made", "remix", "skipped")
+BLOCKED_STATUSES = ("proven", "made", "remix")
+
+
+def _read_json(path, label):
+    """Read a JSON object, returning {} (with a warning) on any problem."""
+    try:
+        p = Path(path)
+        if p.exists():
+            data = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+            print(f"[warn] {label} must contain a JSON object; ignoring it.",
+                  file=sys.stderr)
+    except (json.JSONDecodeError, OSError, ValueError) as e:
+        print(f"[warn] {label} unreadable ({e}); using built-in fallback.",
+              file=sys.stderr)
+    return {}
+
+
+def _now_iso():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _empty_perf():
+    return {"views": None, "median_ratio": None, "retention": None,
+            "score": None, "samples": 0}
+
+
+def _as_int(value, default=0):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _backup_if_corrupt(path):
+    """Keep a .corrupt copy before a fallback save overwrites a bad data file."""
+    p = Path(path)
+    try:
+        if p.exists():
+            json.loads(p.read_text(encoding="utf-8"))
+            return
+    except (json.JSONDecodeError, OSError, ValueError):
+        pass
+    try:
+        if p.exists():
+            p.with_name(p.name + ".corrupt").write_bytes(p.read_bytes())
+    except OSError:
+        pass
+
+
+# --- hook bank --------------------------------------------------------------
+def _default_hook_bank():
+    """Legacy fallback: the original 8 built-in hooks, with usage metadata."""
+    return {
+        "version": 1,
+        "updated_at": None,
+        "categories": {"legacy": "Original built-in hooks (fallback only)."},
+        "hooks": [
+            {
+                "id": f"hk_legacy_{i:02d}",
+                "text": text,
+                "category": "legacy",
+                "tags": [],
+                "used_count": 0,
+                "used_dates": [],
+                "last_used": None,
+                "performance": _empty_perf(),
+            }
+            for i, text in enumerate(HOOKS, 1)
+        ],
+    }
+
+
+def load_hook_bank():
+    """Load + normalise content/hook_bank.json. Never raises."""
+    data = _read_json(HOOK_BANK_FILE, "hook_bank.json")
+    raw = data.get("hooks")
+    if not isinstance(raw, list):
+        return _default_hook_bank()
+
+    hooks, seen = [], set()
+    for i, item in enumerate(raw):
+        if not isinstance(item, dict):
+            continue
+        text = item.get("text")
+        if not isinstance(text, str) or not text.strip():
+            continue
+        hid = str(item.get("id") or f"hk_{i + 1:03d}").strip()
+        if not hid or hid in seen:
+            hid = f"hk_auto_{i + 1:03d}"
+        seen.add(hid)
+        used_dates = sorted({str(d) for d in item.get("used_dates") or [] if d})
+        used_count = max(_as_int(item.get("used_count")), len(used_dates))
+        perf = _empty_perf()
+        if isinstance(item.get("performance"), dict):
+            perf.update({k: v for k, v in item["performance"].items() if k in perf})
+        hooks.append({
+            "id": hid,
+            "text": text.strip(),
+            "category": str(item.get("category") or "general").strip() or "general",
+            "tags": [str(t) for t in item.get("tags") or [] if t],
+            "used_count": used_count,
+            "used_dates": used_dates,
+            "last_used": item.get("last_used"),
+            "performance": perf,
+        })
+    if not hooks:
+        return _default_hook_bank()
+    data["version"] = _as_int(data.get("version"), 1) or 1
+    data["hooks"] = hooks
+    if not isinstance(data.get("categories"), dict):
+        data["categories"] = {}
+    return data
+
+
+def save_hook_bank(bank):
+    _backup_if_corrupt(HOOK_BANK_FILE)
+    out = dict(bank)
+    out["updated_at"] = _now_iso()
+    HOOK_BANK_FILE.write_text(json.dumps(out, indent=2, ensure_ascii=False),
+                              encoding="utf-8")
+
+
+# --- content map ------------------------------------------------------------
+def _new_topic_entry(status="made", date=None):
+    return {
+        "status": status,
+        "dates": [date] if date else [],
+        "video_ids": [],
+        "hook_ids": [],
+        "scores": {"views": None, "median_ratio": None,
+                   "retention": None, "score": None},
+        "last_generated": date,
+    }
+
+
+def load_content_map(state=None):
+    """Load content/content_map.json and merge legacy state.json history.
+
+    state.json stays authoritative for the workflow; the content map is the
+    permanent superset that also records status, hook provenance and scores.
+    A corrupt or missing map simply falls back to what state.json knows.
+    """
+    data = _read_json(CONTENT_MAP_FILE, "content_map.json")
+    topics = {}
+    raw_topics = data.get("topics")
+    if isinstance(raw_topics, dict):
+        for topic, entry in raw_topics.items():
+            if not isinstance(topic, str) or not isinstance(entry, dict):
+                continue
+            dates = sorted({str(d) for d in entry.get("dates") or [] if d})
+            status = entry.get("status")
+            if status not in CONTENT_STATUSES:
+                status = "made"
+            out = _new_topic_entry(status, dates[-1] if dates else None)
+            out["dates"] = dates
+            out["video_ids"] = [str(v) for v in entry.get("video_ids") or [] if v]
+            out["hook_ids"] = [str(h) for h in entry.get("hook_ids") or [] if h]
+            if isinstance(entry.get("scores"), dict):
+                out["scores"].update(
+                    {k: v for k, v in entry["scores"].items() if k in out["scores"]})
+            out["last_generated"] = entry.get("last_generated") or (
+                dates[-1] if dates else None)
+            topics[topic] = out
+
+    cmap = dict(data)
+    cmap.update({
+        "version": _as_int(data.get("version"), 1) or 1,
+        "statuses": list(CONTENT_STATUSES),
+        "topics": topics,
+        "date_index": {},
+    })
+    raw_index = data.get("date_index")
+    if isinstance(raw_index, dict):
+        for d, item in raw_index.items():
+            if isinstance(item, dict) and item.get("topic"):
+                cmap["date_index"][str(d)] = {
+                    "topic": str(item["topic"]),
+                    "hook_id": item.get("hook_id"),
+                }
+
+    # --- legacy state.json merge (never forget an already-used topic) ------
+    if isinstance(state, dict):
+        by_date = state.get("topics_by_date")
+        if isinstance(by_date, dict):
+            for d, topic in by_date.items():
+                if not isinstance(topic, str) or not topic:
+                    continue
+                entry = topics.setdefault(topic, _new_topic_entry("made"))
+                if str(d) not in entry["dates"]:
+                    entry["dates"].append(str(d))
+                    entry["dates"].sort()
+                entry["last_generated"] = max(
+                    x for x in (entry["last_generated"], str(d)) if x)
+                cmap["date_index"].setdefault(
+                    str(d), {"topic": topic, "hook_id": None})
+        for topic in state.get("used_topics") or []:
+            if isinstance(topic, str) and topic:
+                topics.setdefault(topic, _new_topic_entry("made"))
+    return cmap
+
+
+def save_content_map(cmap):
+    _backup_if_corrupt(CONTENT_MAP_FILE)
+    out = dict(cmap)
+    out["version"] = _as_int(out.get("version"), 1) or 1
+    out["statuses"] = list(CONTENT_STATUSES)
+    out["updated_at"] = _now_iso()
+    CONTENT_MAP_FILE.write_text(json.dumps(out, indent=2, ensure_ascii=False),
+                                encoding="utf-8")
+
+
+# --- prompt templates -------------------------------------------------------
+def load_prompt(name, fallback=""):
+    """Read prompts/<name>.md if present; otherwise use the inline fallback."""
+    path = PROMPTS_DIR / f"{name}.md"
+    try:
+        if path.exists():
+            text = path.read_text(encoding="utf-8").strip()
+            if text:
+                return text
+    except OSError as e:
+        print(f"[warn] could not read prompts/{name}.md ({e}); using fallback.",
+              file=sys.stderr)
+    return fallback
+
+
+def fill_prompt(template, **variables):
+    """Replace {{name}} placeholders; unknown placeholders become empty."""
+    return re.sub(r"\{\{(\w+)\}\}",
+                  lambda m: str(variables.get(m.group(1), "")), template)
+
+
+# ---------------------------------------------------------------------------
 # Deterministic daily selection
 # ---------------------------------------------------------------------------
 def load_state():
@@ -471,8 +720,14 @@ def load_state():
                 data.setdefault("used_topics", [])
                 data.setdefault("history", [])
                 data.setdefault("topics_by_date", {})
+                if not isinstance(data["used_topics"], list):
+                    data["used_topics"] = []
+                if not isinstance(data["history"], list):
+                    data["history"] = []
+                if not isinstance(data["topics_by_date"], dict):
+                    data["topics_by_date"] = {}
                 return data
-        except json.JSONDecodeError:
+        except (json.JSONDecodeError, OSError):
             print("[warn] state.json is corrupt; starting with a fresh state.", file=sys.stderr)
     return {"used_topics": [], "history": [], "topics_by_date": {}}
 
@@ -487,33 +742,113 @@ def _slug(text):
     return cleaned or "psychology"
 
 
+def _format_title(pattern, topic):
+    """Fill a title pattern without doubling an article.
+
+    Some bank topics already start with "The", which used to turn
+    "The {topic} Trick" into "The The ... Trick".
+    """
+    title = pattern.format(topic=topic)
+    return re.sub(r"\bThe\s+The\b", "The", title, flags=re.IGNORECASE)
+
+
 def pick_topic(state, date_str):
-    """Deterministic per date: rotate through the bank, skipping used topics
-    until the bank is exhausted (then reset history)."""
-    used = state.get("used_topics", [])
-    available = [i for i in range(len(BANK)) if BANK[i]["topic"] not in used]
-    if not available:  # bank exhausted -> start a new cycle
-        available = list(range(len(BANK)))
-        used = []
+    """Deterministic per date. Returns (bank_index, used_topics, mode).
+
+    mode is "fresh" when an unused topic exists, and "remix" only after every
+    bank topic has been used at least once. The old blind reset is gone: a
+    recycle is now deliberate and recorded as remix in content_map.json.
+    """
+    cmap = load_content_map(state)
+    used = set(state.get("used_topics") or [])
+
+    # A date that already has a recorded topic regenerates that same topic, so
+    # `--force` is idempotent instead of silently swapping the topic.
+    index = (cmap.get("date_index") or {}).get(date_str)
+    if isinstance(index, dict) and index.get("topic"):
+        for i, item in enumerate(BANK):
+            if item["topic"] == index["topic"]:
+                status = (cmap["topics"].get(index["topic"]) or {}).get("status")
+                mode = "remix" if status == "remix" else "fresh"
+                return i, sorted(used), mode
+
+    blocked = set(used)
+    blocked |= set((state.get("topics_by_date") or {}).values())
+    for topic, entry in (cmap.get("topics") or {}).items():
+        if entry.get("status") in BLOCKED_STATUSES or entry.get("dates"):
+            blocked.add(topic)
+
     seed = int(hashlib.sha256(date_str.encode()).hexdigest()[:8], 16)
-    idx = available[seed % len(available)]
-    return idx, used
+    available = [i for i in range(len(BANK)) if BANK[i]["topic"] not in blocked]
+    if available:
+        return available[seed % len(available)], sorted(used), "fresh"
+
+    # Every topic has been used: recycle the least recent ones on purpose.
+    def last_used(i):
+        topic = BANK[i]["topic"]
+        dates = [d for d in (cmap["topics"].get(topic) or {}).get("dates") or []
+                 if d != date_str]
+        return (max(dates) if dates else "", i)
+
+    order = sorted(range(len(BANK)), key=last_used)
+    pool = order[:8] if len(order) >= 8 else order
+    return pool[seed % len(pool)], sorted(used), "remix"
 
 
-def build_package(date_str):
+def select_hook(bank, date_str, topic):
+    """Pick the least-used hook; deterministic for a given date + topic."""
+    hooks = (bank or {}).get("hooks") or []
+    if not hooks:
+        return None
+    counts = [_as_int(h.get("used_count")) for h in hooks]
+    least = min(counts)
+    pool = [h for h, c in zip(hooks, counts) if c == least]
+    pool.sort(key=lambda h: str(h.get("id") or ""))
+    seed = int(hashlib.sha256(
+        f"{date_str}|{topic}|hook".encode()).hexdigest()[:8], 16)
+    return pool[seed % len(pool)]
+
+
+def _hook_for_date(bank, cmap, date_str, topic):
+    """Reuse the hook already recorded for this date, so reruns are identical."""
+    index = (cmap.get("date_index") or {}).get(date_str)
+    if isinstance(index, dict) and index.get("topic") == topic and index.get("hook_id"):
+        for hook in bank.get("hooks") or []:
+            if hook.get("id") == index["hook_id"]:
+                return hook
+    return select_hook(bank, date_str, topic)
+
+
+def generate_package(date_str):
+    """Build the content package plus selection metadata.
+
+    Returns (pkg, meta) where meta = {"topic_index", "mode", "hook_id"}.
+    Pure read-only: nothing is persisted here, so tests and callers can build
+    any number of packages without touching production state.
+    """
     state = load_state()
-    idx, used = pick_topic(state, date_str)
+    cmap = load_content_map(state)
+    idx, used, mode = pick_topic(state, date_str)
     entry = BANK[idx]
     seed = int(hashlib.sha256((date_str + entry["topic"]).encode()).hexdigest()[:8], 16)
     rng = random.Random(seed)
 
     topic = entry["topic"]
-    title = TITLE_PATTERNS[seed % len(TITLE_PATTERNS)].format(topic=topic)
-    alt_titles = [p.format(topic=topic) for p in TITLE_PATTERNS]
+    title = _format_title(TITLE_PATTERNS[seed % len(TITLE_PATTERNS)], topic)
+    alt_titles = [_format_title(p, topic) for p in TITLE_PATTERNS]
     alt_titles.remove(title)
     rng.shuffle(alt_titles)
 
-    hook = HOOKS[seed % len(HOOKS)]
+    # Phase 1: prefer the least-used banked hook; fall back to the legacy list
+    # if the bank is missing or empty. Either way the output is deterministic.
+    hook_bank = load_hook_bank()
+    hook_entry = _hook_for_date(hook_bank, cmap, date_str, topic)
+    if hook_entry:
+        hook = hook_entry["text"]
+        hook_id = hook_entry["id"]
+    else:
+        hook = HOOKS[seed % len(HOOKS)]
+        hook_id = None
     topic_slug = _slug(topic)
     tags = sorted(set(MD_TAGS + [topic_slug]))
     tag_str = ", ".join("#" + t for t in tags)
@@ -619,7 +954,75 @@ def build_package(date_str):
         pkg["narration"] = narrator.build_narration(pkg)
     except Exception:
         pkg["narration"] = []
+    return pkg, {"topic_index": idx, "mode": mode, "hook_id": hook_id}
+
+
+def build_package(date_str):
+    """Backward-compatible wrapper: returns only the content package."""
+    pkg, _meta = generate_package(date_str)
     return pkg
+
+
+def record_generation(state, cmap, hook_bank, date_str, pkg, meta):
+    """Persist one generation into state.json + content_map.json + hook_bank.
+
+    All three files keep their public shape: state.json still has exactly
+    used_topics / history / topics_by_date, and the uploader metadata is
+    derived from the package as before.
+    """
+    topic = pkg["topic"]
+
+    # A --force regeneration can swap the date to another topic. Unlink the
+    # date from every other topic so nothing looks "used" by accident.
+    for other, entry in list(cmap["topics"].items()):
+        if other == topic or date_str not in entry.get("dates", []):
+            continue
+        entry["dates"] = [d for d in entry["dates"] if d != date_str]
+        if not entry["dates"] and entry.get("status") == "made":
+            del cmap["topics"][other]
+
+    entry = cmap["topics"].setdefault(topic, _new_topic_entry("made"))
+    if entry.get("status") not in CONTENT_STATUSES:
+        entry["status"] = "made"
+    if entry["status"] == "skipped":
+        entry["status"] = "made"            # it was generated after all
+    if meta.get("mode") == "remix" and entry["status"] == "made":
+        entry["status"] = "remix"
+    if date_str not in entry["dates"]:
+        entry["dates"].append(date_str)
+    entry["dates"].sort()
+    entry["last_generated"] = date_str
+    if meta.get("hook_id") and meta["hook_id"] not in entry["hook_ids"]:
+        entry["hook_ids"].append(meta["hook_id"])
+    cmap["date_index"][date_str] = {"topic": topic, "hook_id": meta.get("hook_id")}
+
+    # Hook usage: used_dates is the source of truth, counters stay consistent.
+    # Removing this date from every hook first makes regeneration idempotent.
+    for hook in hook_bank.get("hooks") or []:
+        if date_str in hook.get("used_dates", []):
+            hook["used_dates"] = [d for d in hook["used_dates"] if d != date_str]
+            hook["used_count"] = len(hook["used_dates"])
+            hook["last_used"] = (max(hook["used_dates"])
+                                 if hook["used_dates"] else None)
+    if meta.get("hook_id"):
+        for hook in hook_bank.get("hooks") or []:
+            if hook.get("id") == meta["hook_id"]:
+                hook["used_dates"] = sorted(set(hook.get("used_dates", []) + [date_str]))
+                hook["used_count"] = len(hook["used_dates"])
+                hook["last_used"] = date_str
+                break
+
+    # state.json stays backward compatible (same three keys, same types).
+    history = state.get("history", [])
+    if date_str not in history:
+        history.append(date_str)
+    state["history"] = history[-400:]
+    state["used_topics"] = list({*state.get("used_topics", []), topic})
+    topics_by_date = state.get("topics_by_date", {})
+    topics_by_date[date_str] = topic
+    state["topics_by_date"] = {
+        d: t for d, t in topics_by_date.items() if d in state["history"]}
+    return state, cmap, hook_bank
 
 
 def _wrap(text, short=False):
@@ -720,15 +1123,27 @@ def try_llm_enhance(pkg):
         return pkg
     try:
         import urllib.request
-        prompt = (
-            "You are the head writer for 'Mindforge', a psychology YouTube Shorts channel. "
-            f"Rewrite this 5-scene stickman script about '{pkg['topic']}' so every text overlay is "
-            "punchier (max 12 words each) while keeping the same psychological accuracy and scene timing. "
-            "Return ONLY valid JSON with the same schema: keys date, channel, format, topic, titles "
-            "(3 strings), title, hook, description, tags (list), hashtags, scenes (list of 5 objects with "
-            "role, time, duration, visual, overlay, overlay_style), capcut_notes (list). "
-            f"Here is the draft:\n{json.dumps(pkg, ensure_ascii=False)}"
-        )
+        draft = json.dumps(pkg, ensure_ascii=False)
+        template = load_prompt("script")
+        if template and "{{draft}}" in template:
+            prompt = fill_prompt(
+                template,
+                channel="Mindforge",
+                niche="psychology / human behavior explainers",
+                topic=pkg["topic"],
+                draft=draft,
+            )
+        else:
+            # Inline fallback: identical contract to the pre-Phase-1 prompt.
+            prompt = (
+                "You are the head writer for 'Mindforge', a psychology YouTube Shorts channel. "
+                f"Rewrite this 5-scene stickman script about '{pkg['topic']}' so every text overlay is "
+                "punchier (max 12 words each) while keeping the same psychological accuracy and scene timing. "
+                "Return ONLY valid JSON with the same schema: keys date, channel, format, topic, titles "
+                "(3 strings), title, hook, description, tags (list), hashtags, scenes (list of 5 objects with "
+                "role, time, duration, visual, overlay, overlay_style), capcut_notes (list). "
+                f"Here is the draft:\n{draft}"
+            )
         body = json.dumps({
             "model": "gpt-4o-mini",
             "messages": [{"role": "user", "content": prompt}],
@@ -745,6 +1160,10 @@ def try_llm_enhance(pkg):
         if isinstance(enhanced.get("scenes"), list) and len(enhanced["scenes"]) == 5:
             enhanced["date"] = pkg["date"]
             enhanced["channel"] = "Mindforge"
+            # Keep local-only fields the LLM contract does not mention.
+            for keep in ("narration",):
+                if keep in pkg and keep not in enhanced:
+                    enhanced[keep] = pkg[keep]
             return enhanced
     except Exception as e:
         print(f"[warn] LLM enhancement failed ({e}); using local engine output.", file=sys.stderr)
@@ -754,12 +1173,8 @@ def try_llm_enhance(pkg):
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
-def main():
-    force = "--force" in sys.argv
-    # Use the UTC date so the 06:00 UTC cron always lands on the correct calendar day.
-    now = datetime.now(timezone.utc)
-    date_str = now.strftime("%Y-%m-%d")
-
+def run_for_date(date_str, force=False):
+    """Generate one day's package. Split from main() so tests can pick a date."""
     state = load_state()
     history = state.get("history", [])
     # Skip only when the day's files actually exist (a lost file is regenerated, not skipped)
@@ -773,9 +1188,8 @@ def main():
     stale_topic = state.get("topics_by_date", {}).get(date_str)
     if stale_topic and stale_topic in state.get("used_topics", []):
         state["used_topics"] = [t for t in state["used_topics"] if t != stale_topic]
-        save_state(state)
 
-    pkg = build_package(date_str)
+    pkg, meta = generate_package(date_str)
     pkg = try_llm_enhance(pkg)
 
     md_path = CONTENT_DIR / f"{date_str}.md"
@@ -783,27 +1197,27 @@ def main():
     md_path.write_text(render_markdown(pkg), encoding="utf-8")
     json_path.write_text(json.dumps(pkg, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    if date_str not in history:
-        history.append(date_str)
-    state["history"] = history[-400:]
-    state["used_topics"] = list({
-        *state.get("used_topics", []),
-        pkg["topic"],
-    })
-    # Per-date topic map: lets a later --force regen know exactly which topic it
-    # is replacing (kept in sync with the trimmed history window).
-    topics_by_date = state.get("topics_by_date", {})
-    topics_by_date[date_str] = pkg["topic"]
-    state["topics_by_date"] = {d: t for d, t in topics_by_date.items() if d in state["history"]}
-    if len(state["used_topics"]) >= len(BANK):
-        state["used_topics"] = [pkg["topic"]]  # start a new cycle
-        state["topics_by_date"] = {date_str: pkg["topic"]}
+    # Phase 1: one durable record per generation across state.json,
+    # content_map.json and hook_bank.json. No blind cycle reset any more.
+    hook_bank = load_hook_bank()
+    cmap = load_content_map(state)
+    state, cmap, hook_bank = record_generation(
+        state, cmap, hook_bank, date_str, pkg, meta)
     save_state(state)
+    save_content_map(cmap)
+    save_hook_bank(hook_bank)
 
-    print(f"[ok] {date_str}: {pkg['topic']}")
+    print(f"[ok] {date_str}: {pkg['topic']} ({meta['mode']}, hook {meta.get('hook_id')})")
     print(f"     -> {md_path}")
     print(f"     -> {json_path}")
     return 0
+
+
+def main():
+    force = "--force" in sys.argv
+    # Use the UTC date so the 06:00 UTC cron always lands on the correct calendar day.
+    now = datetime.now(timezone.utc)
+    return run_for_date(now.strftime("%Y-%m-%d"), force=force)
 
 
 if __name__ == "__main__":

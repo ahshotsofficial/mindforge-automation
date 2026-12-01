@@ -1,0 +1,277 @@
+{
+  "version": 1,
+  "updated_at": null,
+  "channel": "Mindforge",
+  "niche": "psychology / human behavior explainers",
+  "notes": [
+    "Category + usage metadata only. Performance fields stay null until the analytics phase writes real numbers.",
+    "used_dates is the source of truth: used_count = len(used_dates), so a forced regeneration can move a date between hooks without corrupting the counts.",
+    "Selection prefers the least-used hooks, then picks deterministically from that group using sha256(date + topic)."
+  ],
+  "categories": {
+    "contrarian": "Challenges the viewer's default assumption in one line.",
+    "curiosity_gap": "Opens an information gap the viewer needs the video to close.",
+    "stakes": "Names a personal cost the viewer already feels.",
+    "authority": "Borrows credibility from research or time-tested findings.",
+    "relatability": "Describes a moment the viewer recognises from their own life.",
+    "pattern_interrupt": "Breaks the expected opening so the thumb stops scrolling."
+  },
+  "hooks": [
+    {
+      "id": "hk_legacy_01",
+      "text": "99% of people get this completely backwards.",
+      "category": "contrarian",
+      "tags": ["misconception", "percentage"],
+      "used_count": 0,
+      "used_dates": [],
+      "last_used": null,
+      "performance": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null,
+        "samples": 0
+      }
+    },
+    {
+      "id": "hk_legacy_02",
+      "text": "Your brain is doing this to you right now.",
+      "category": "relatability",
+      "tags": ["present_tense", "self"],
+      "used_count": 0,
+      "used_dates": [],
+      "last_used": null,
+      "performance": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null,
+        "samples": 0
+      }
+    },
+    {
+      "id": "hk_legacy_03",
+      "text": "This explains everything about your last bad week.",
+      "category": "relatability",
+      "tags": ["story", "emotion"],
+      "used_count": 0,
+      "used_dates": [],
+      "last_used": null,
+      "performance": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null,
+        "samples": 0
+      }
+    },
+    {
+      "id": "hk_legacy_04",
+      "text": "You were never taught this. You should have been.",
+      "category": "curiosity_gap",
+      "tags": ["missing_knowledge", "authority"],
+      "used_count": 0,
+      "used_dates": [],
+      "last_used": null,
+      "performance": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null,
+        "samples": 0
+      }
+    },
+    {
+      "id": "hk_legacy_05",
+      "text": "Watch this before you blame yourself again.",
+      "category": "relatability",
+      "tags": ["self_compassion", "warning"],
+      "used_count": 0,
+      "used_dates": [],
+      "last_used": null,
+      "performance": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null,
+        "samples": 0
+      }
+    },
+    {
+      "id": "hk_legacy_06",
+      "text": "Psychologists have known this for 40 years.",
+      "category": "authority",
+      "tags": ["research", "time_span"],
+      "used_count": 0,
+      "used_dates": [],
+      "last_used": null,
+      "performance": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null,
+        "samples": 0
+      }
+    },
+    {
+      "id": "hk_legacy_07",
+      "text": "This one diagram explains your whole mood.",
+      "category": "curiosity_gap",
+      "tags": ["visual", "promise"],
+      "used_count": 0,
+      "used_dates": [],
+      "last_used": null,
+      "performance": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null,
+        "samples": 0
+      }
+    },
+    {
+      "id": "hk_legacy_08",
+      "text": "Once you see this, you can't unsee it.",
+      "category": "pattern_interrupt",
+      "tags": ["irreversibility", "curiosity"],
+      "used_count": 0,
+      "used_dates": [],
+      "last_used": null,
+      "performance": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null,
+        "samples": 0
+      }
+    },
+    {
+      "id": "hk_contrarian_09",
+      "text": "The reason you do this isn't what you think.",
+      "category": "contrarian",
+      "tags": ["misconception", "self"],
+      "used_count": 0,
+      "used_dates": [],
+      "last_used": null,
+      "performance": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null,
+        "samples": 0
+      }
+    },
+    {
+      "id": "hk_curiosity_10",
+      "text": "Your brain runs this program in the background.",
+      "category": "curiosity_gap",
+      "tags": ["metaphor", "automatic"],
+      "used_count": 0,
+      "used_dates": [],
+      "last_used": null,
+      "performance": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null,
+        "samples": 0
+      }
+    },
+    {
+      "id": "hk_stakes_11",
+      "text": "Nobody warns you about this part.",
+      "category": "stakes",
+      "tags": ["hidden_cost", "warning"],
+      "used_count": 0,
+      "used_dates": [],
+      "last_used": null,
+      "performance": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null,
+        "samples": 0
+      }
+    },
+    {
+      "id": "hk_curiosity_12",
+      "text": "There's a name for what you felt yesterday.",
+      "category": "curiosity_gap",
+      "tags": ["recognition", "naming"],
+      "used_count": 0,
+      "used_dates": [],
+      "last_used": null,
+      "performance": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null,
+        "samples": 0
+      }
+    },
+    {
+      "id": "hk_stakes_13",
+      "text": "This is why willpower keeps failing you.",
+      "category": "stakes",
+      "tags": ["failure", "self"],
+      "used_count": 0,
+      "used_dates": [],
+      "last_used": null,
+      "performance": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null,
+        "samples": 0
+      }
+    },
+    {
+      "id": "hk_authority_14",
+      "text": "A 40-year-old experiment explains your evening.",
+      "category": "authority",
+      "tags": ["research", "everyday"],
+      "used_count": 0,
+      "used_dates": [],
+      "last_used": null,
+      "performance": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null,
+        "samples": 0
+      }
+    },
+    {
+      "id": "hk_pattern_15",
+      "text": "Stop trying harder. Do this instead.",
+      "category": "pattern_interrupt",
+      "tags": ["command", "reframe"],
+      "used_count": 0,
+      "used_dates": [],
+      "last_used": null,
+      "performance": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null,
+        "samples": 0
+      }
+    },
+    {
+      "id": "hk_pattern_16",
+      "text": "You've felt this a hundred times. Never noticed it.",
+      "category": "pattern_interrupt",
+      "tags": ["familiar", "blind_spot"],
+      "used_count": 0,
+      "used_dates": [],
+      "last_used": null,
+      "performance": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null,
+        "samples": 0
+      }
+    }
+  ]
+}
