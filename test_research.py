@@ -1037,6 +1037,17 @@ class GenerateSandbox(unittest.TestCase):
         }
         g.CONTENT_MAP_FILE.write_text(json.dumps(cmap), encoding="utf-8")
 
+    def unblocked_bank_topic(self, exclude=()):
+        """Pick a bank topic the current copied fixture still allows."""
+        state = self.read_json(g.STATE_FILE)
+        cmap = self.read_json(g.CONTENT_MAP_FILE)
+        blocked = g._blocked_topics(state, cmap)
+        for item in g.BANK:
+            topic = item["topic"]
+            if topic not in blocked and topic not in exclude:
+                return topic
+        self.fail("test fixture has no unblocked bank topic")
+
 
 class TestGenerateIntegration(GenerateSandbox):
     def test_fresh_recommendation_is_used_and_schema_is_unchanged(self):
@@ -1086,12 +1097,16 @@ class TestGenerateIntegration(GenerateSandbox):
 
     def test_blocked_recommendation_is_skipped(self):
         self.block_topic("Negativity Bias")
+        # Production state changes as daily videos are committed, so pick a
+        # topic the copied fixture still marks available instead of assuming
+        # any particular bank topic is unblocked.
+        available = self.unblocked_bank_topic(exclude={"Negativity Bias"})
         self.write_latest([
             recommendation("Negativity Bias"),
-            recommendation("Anxiety's Useful Secret"),
+            recommendation(available),
         ])
         pkg, meta = g.generate_package("2027-07-08")
-        self.assertEqual(pkg["topic"], "Anxiety's Useful Secret")
+        self.assertEqual(pkg["topic"], available)
         self.assertTrue(meta["source"].startswith("research:"))
 
     def test_non_bank_recommendation_is_ignored(self):

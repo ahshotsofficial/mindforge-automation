@@ -70,16 +70,25 @@ class TempContentDir(unittest.TestCase):
     def read_json(self, path):
         return json.loads(Path(path).read_text(encoding="utf-8"))
 
+    def legacy_state(self):
+        return self.read_json(LEGACY_STATE)
+
     def legacy_topics(self):
-        return set(self.read_json(LEGACY_STATE)["topics_by_date"].values())
+        return set(self.legacy_state()["topics_by_date"].values())
 
 
 class TestBackwardCompatibility(TempContentDir):
     def test_legacy_state_loads_with_same_keys(self):
         state = g.load_state()
+        fixture = self.legacy_state()
         self.assertEqual(set(state), {"used_topics", "history", "topics_by_date"})
-        self.assertEqual(len(state["used_topics"]), 17)
-        self.assertEqual(len(state["history"]), 17)
+        # Derive the baseline from the fixture instead of hardcoding a count
+        # that changes every time a daily video is committed.
+        self.assertEqual(len(state["used_topics"]), len(fixture["used_topics"]))
+        self.assertEqual(len(state["history"]), len(fixture["history"]))
+        self.assertEqual(state["used_topics"], fixture["used_topics"])
+        self.assertEqual(state["history"], fixture["history"])
+        self.assertEqual(state["topics_by_date"], fixture["topics_by_date"])
         self.assertEqual(state["topics_by_date"]["2026-11-27"], "The Zeigarnik Effect")
 
     def test_content_map_merges_legacy_state(self):
@@ -142,9 +151,15 @@ class TestDuplicatePrevention(TempContentDir):
         self.assertEqual(len(set(topics)), 3, topics)
         self.assertFalse(set(topics) & self.legacy_topics())
 
+        legacy = self.legacy_state()
         state = self.read_json(g.STATE_FILE)
         self.assertEqual(set(state), {"used_topics", "history", "topics_by_date"})
-        self.assertEqual(len(state["used_topics"]), 20)   # 17 legacy + 3 new
+        self.assertEqual(len(state["used_topics"]),
+                         len(legacy["used_topics"]) + 3)
+        self.assertEqual(len(state["history"]), len(legacy["history"]) + 3)
+        self.assertTrue(set(legacy["used_topics"]) <= set(state["used_topics"]))
+        for date, topic in legacy["topics_by_date"].items():
+            self.assertEqual(state["topics_by_date"][date], topic)
         self.assertEqual(state["topics_by_date"][dates[0]], topics[0])
 
         cmap = self.read_json(g.CONTENT_MAP_FILE)
