@@ -219,6 +219,69 @@ def _jaccard(a, b):
 # ---------------------------------------------------------------------------
 # Configuration: defaults + tolerant deep merge
 # ---------------------------------------------------------------------------
+# Niche rules are deliberately data, not hard-coded branches: the defaults below
+# can be overridden per deployment through `niche_rules` in research_config.json.
+NICHE_PRIORITY_KEYWORDS = [
+    "psychology", "psychological", "brain", "cognitive", "neuroscience",
+    "emotion", "emotional", "feelings", "mental", "therapy", "trauma",
+    "anxiety", "depression", "procrastination", "habit", "habits",
+    "relationship", "relationships", "dating", "attachment", "mindfulness",
+    "dopamine", "serotonin", "mindset", "adhd", "autism", "ptsd",
+    "self compassion", "self esteem", "emotional intelligence",
+    "self improvement", "mental health", "nervous system", "dysregulation",
+    "touch starved", "self worth", "intimacy", "healing", "psychopathy",
+    "psychopath", "psychiatry", "psychiatric", "maslow", "small talk",
+]
+
+NICHE_POSITIVE_KEYWORDS = [
+    "behavior", "behaviour", "bias", "biases", "decision", "decisions",
+    "memory", "forget", "sleep", "stress", "focus", "attention",
+    "motivation", "productivity", "confidence", "esteem", "improvement",
+    "discipline", "willpower", "gratitude", "empathy", "resilience",
+    "loneliness", "boundary", "boundaries", "love", "communication",
+    "personality", "introvert", "extrovert", "narcissism", "grief", "fear",
+    "anger", "shame", "guilt", "jealousy", "happiness", "wellbeing",
+    "well being", "growth", "goal", "goals", "learning", "creativity",
+    "intelligence", "iq", "eq", "negativity", "optimism", "pessimism",
+    "positive", "negative", "thought", "thoughts", "intrusive", "worth",
+    "worthless", "self", "identity", "belonging", "connection", "trust",
+    "betrayal", "forgiveness", "regret", "courage", "perfectionism",
+    "burnout", "overwhelm", "calm", "breathing", "meditation", "journaling",
+    "consistency", "routine", "energy", "rest", "recovery", "pain",
+    "pleasure", "desire", "craving", "addiction", "impulse", "self control",
+    "self discipline", "mind", "friendship", "breakup", "divorce", "social",
+]
+
+# Hard exclusions are reserved for topics that are clearly outside the niche.
+# Entertainment words are handled softly below so a genuine psychology angle
+# (for example, "the psychology of music") is not discarded automatically.
+NICHE_EXCLUDE_KEYWORDS = [
+    "gaming", "gamer", "gamers", "gta", "minecraft", "fortnite",
+    "roblox", "valorant", "esports", "gameplay", "twitch", "streamer",
+    "playstation", "xbox", "nintendo", "steam deck", "video game",
+    "video games", "call of duty", "league of legends", "elden ring",
+    "world of warcraft", "destiny 2",
+    "celebrity", "celebrities", "kardashian", "taylor swift", "beyonce",
+    "drake", "gossip", "paparazzi", "red carpet", "reality show",
+    "love island", "reaction video", "prank", "vlog", "unboxing",
+]
+
+NICHE_NEGATIVE_KEYWORDS = [
+    "movie", "movies", "film", "films", "series", "episode", "trailer",
+    "music", "album", "song", "songs", "rapper", "singer", "concert",
+    "sports", "football", "basketball", "soccer", "nba", "nfl", "cricket",
+    "olympics", "wrestling", "ufc", "boxing", "meme", "memes", "drama",
+    "review", "netflix", "anime", "manga", "tv show", "television",
+    "box office",
+]
+
+GENERIC_BANK_TOKENS = {
+    "effect", "rule", "bias", "theory", "principle", "state", "trap",
+    "loop", "spiral", "need", "paradox", "illusion", "error", "fallacy",
+    "phenomenon",
+}
+
+
 def default_config():
     return {
         "version": 1,
@@ -229,6 +292,18 @@ def default_config():
             "motivation", "emotion", "focus", "memory", "decision", "bias",
             "productivity", "self improvement", "mental health", "neuroscience",
         ],
+        "niche_rules": {
+            "priority_keywords": list(NICHE_PRIORITY_KEYWORDS),
+            "positive_keywords": list(NICHE_POSITIVE_KEYWORDS),
+            "exclude_keywords": list(NICHE_EXCLUDE_KEYWORDS),
+            "negative_keywords": list(NICHE_NEGATIVE_KEYWORDS),
+            "min_relevance": 25.0,
+            "negative_penalty": 15.0,
+            "priority_weight": 45.0,
+            "positive_weight": 28.0,
+            "bank_bonus": 30.0,
+            "explicit_bank_bonus": 60.0,
+        },
         "competitors": [],
         "limits": {
             "last_n": 30,
@@ -281,6 +356,23 @@ def _deep_merge(base, override):
     return out
 
 
+def _as_keyword_list(value, default):
+    """Return a clean, de-duplicated lowercase keyword list.
+
+    A list (including an intentional empty list) is honoured so a deployment can
+    disable a rule set. Only a non-list value falls back to the defaults.
+    """
+    if not isinstance(value, list):
+        return list(default)
+    cleaned, seen = [], set()
+    for item in value:
+        text = re.sub(r"\s+", " ", str(item or "").strip().lower())
+        if text and text not in seen:
+            seen.add(text)
+            cleaned.append(text)
+    return cleaned
+
+
 def _normalise_config(cfg):
     cfg = _deep_merge(default_config(), cfg if isinstance(cfg, dict) else {})
     for section in ("limits", "thresholds", "weights", "sources",
@@ -330,6 +422,20 @@ def _normalise_config(cfg):
         cfg["niche_keywords"] = default_config()["niche_keywords"]
     cfg["niche_keywords"] = [str(x).strip() for x in cfg["niche_keywords"]
                              if str(x).strip()]
+
+    rule_defaults = default_config()["niche_rules"]
+    raw_rules = cfg.get("niche_rules")
+    rules = _deep_merge(rule_defaults, raw_rules if isinstance(raw_rules, dict) else {})
+    for key in ("priority_keywords", "positive_keywords", "exclude_keywords",
+                "negative_keywords"):
+        rules[key] = _as_keyword_list(rules.get(key), rule_defaults[key])
+    rules["min_relevance"] = round(_clamp(
+        _as_float(rules.get("min_relevance"), rule_defaults["min_relevance"])), 1)
+    for key in ("negative_penalty", "priority_weight", "positive_weight",
+                "bank_bonus", "explicit_bank_bonus"):
+        rules[key] = round(max(
+            0.0, _as_float(rules.get(key), rule_defaults[key])), 1)
+    cfg["niche_rules"] = rules
 
     competitors = []
     for item in cfg.get("competitors") or []:
@@ -1127,6 +1233,14 @@ TOPIC_STOPWORDS = {
 }
 
 
+TOPIC_NOISE_WORDS = {
+    "shorts", "video", "videos", "youtube", "subscribe", "official",
+    "full", "episode", "episodes", "ep", "pt", "part", "parts", "clip",
+    "clips", "hd", "4k", "lyrics", "audio", "mv", "teaser", "explained",
+    "explains", "again", "feat", "ft",
+}
+
+
 def _clean_title(title):
     text = str(title or "")
     text = re.sub(r"https?://\S+", " ", text)
@@ -1140,7 +1254,11 @@ def topic_tokens(title):
     out = []
     for token in tokens:
         low = token.lower().strip("'")
-        if not low or low in TOPIC_STOPWORDS:
+        if low.endswith("'s"):
+            low = low[:-2]
+        elif low.endswith("s'"):
+            low = low[:-1]
+        if not low or low in TOPIC_STOPWORDS or low in TOPIC_NOISE_WORDS:
             continue
         if len(low) < 3 and not low.isdigit():
             continue
@@ -1148,7 +1266,13 @@ def topic_tokens(title):
     return out
 
 
-def guess_topic(title):
+def extract_topic(title):
+    """Turn a video title into a compact, readable topic label.
+
+    Format noise ("SHORTS", "official video", "explained again") and
+    possessives are removed so clusters group by subject rather than upload
+    boilerplate. Behaviour stays compatible with the original guesser.
+    """
     tokens = topic_tokens(title)
     if not tokens:
         cleaned = _clean_title(title)
@@ -1157,8 +1281,16 @@ def guess_topic(title):
     return topic[:1].upper() + topic[1:]
 
 
+def guess_topic(title):
+    return extract_topic(title)
+
+
 def _match_bank_topic(topic, bank_topics):
-    """Return (bank_topic, score) when the topic maps to the Mindforge bank."""
+    """Return (bank_topic, score) when the topic genuinely maps to the bank.
+
+    A single generic token such as "effect" or "bias" is not enough: without a
+    specific subject token the match would be forced and misleading.
+    """
     topic_tokens_set = set(topic_tokens(topic))
     if not topic_tokens_set:
         return None, 0.0
@@ -1169,17 +1301,96 @@ def _match_bank_topic(topic, bank_topics):
             continue
         if topic.strip().lower() == str(bank_topic).strip().lower():
             return bank_topic, 1.0
-        intersection = len(topic_tokens_set & bank_tokens)
+        intersection = topic_tokens_set & bank_tokens
         if not intersection:
             continue
-        jaccard = intersection / float(len(topic_tokens_set | bank_tokens))
-        containment = intersection / float(min(len(topic_tokens_set), len(bank_tokens)))
+        if not (intersection - GENERIC_BANK_TOKENS):
+            # Only words like "effect"/"bias"/"rule" overlap: not genuine.
+            continue
+        jaccard = len(intersection) / float(len(topic_tokens_set | bank_tokens))
+        containment = len(intersection) / float(min(len(topic_tokens_set), len(bank_tokens)))
         score = max(jaccard, containment * 0.9)
         if score > best_score:
             best, best_score = bank_topic, score
     if best_score >= 0.5:
         return best, round(best_score, 3)
     return None, round(best_score, 3)
+
+
+def _keyword_present(text, keyword):
+    """Word-boundary keyword match tolerant of simple plurals."""
+    phrase = re.sub(r"\s+", " ", str(keyword or "").strip().lower())
+    if not phrase:
+        return False
+    pattern = r"(?<![a-z0-9])%s(?:s|es)?(?![a-z0-9])" % re.escape(phrase)
+    return re.search(pattern, text) is not None
+
+
+def _keyword_hits(text, keywords):
+    return sorted({kw for kw in (keywords or []) if _keyword_present(text, kw)})
+
+
+def _assess_niche(topic, text, config, bank_match=False, explicit_bank=False):
+    """Score niche fit and explain the accept/reject decision.
+
+    Returns a dict with `score`, `accepted`, `reason` and the concrete
+    `signals` that produced the decision. Hard exclusions are reserved for
+    clearly unrelated gaming/celebrity formats; entertainment words are soft
+    penalties so a genuine psychology angle can still qualify.
+    """
+    rules = config.get("niche_rules") or default_config()["niche_rules"]
+    blob = _clean_title("%s %s" % (topic or "", text or "")).lower()
+    priority_hits = _keyword_hits(blob, rules.get("priority_keywords"))
+    positive_hits = _keyword_hits(blob, rules.get("positive_keywords"))
+    exclude_hits = _keyword_hits(blob, rules.get("exclude_keywords"))
+    negative_hits = _keyword_hits(blob, rules.get("negative_keywords"))
+
+    priority_weight = _as_float(rules.get("priority_weight"), 45.0) or 0.0
+    positive_weight = _as_float(rules.get("positive_weight"), 28.0) or 0.0
+    negative_penalty = _as_float(rules.get("negative_penalty"), 15.0) or 0.0
+    min_relevance = _as_float(rules.get("min_relevance"), 25.0) or 0.0
+
+    score = min(len(priority_hits), 3) * priority_weight
+    score += min(len(positive_hits), 3) * positive_weight
+    score -= min(len(negative_hits), 3) * negative_penalty
+    if bank_match:
+        score += _as_float(rules.get("bank_bonus"), 30.0) or 0.0
+    if explicit_bank:
+        score += _as_float(rules.get("explicit_bank_bonus"), 60.0) or 0.0
+    score = round(_clamp(score), 1)
+
+    signals = {
+        "priority": priority_hits,
+        "positive": positive_hits,
+        "negative": negative_hits,
+        "excluded": exclude_hits,
+    }
+
+    if exclude_hits and not explicit_bank:
+        reason = ("Rejected: outside the psychology niche (excluded signal: %s)."
+                  % ", ".join(exclude_hits))
+        return {"score": 0.0, "accepted": False, "reason": reason,
+                "signals": signals}
+    if explicit_bank:
+        reason = ("Accepted: explicit manual bank mapping to a curated Mindforge "
+                  "topic (relevance %.1f/100)." % score)
+        return {"score": score, "accepted": True, "reason": reason,
+                "signals": signals}
+    if score < min_relevance:
+        if priority_hits or positive_hits:
+            detail = "weak niche signals: %s" % ", ".join(priority_hits + positive_hits)
+        else:
+            detail = "no psychology keywords"
+        reason = ("Rejected: niche relevance %.1f/100 is below the %.1f minimum "
+                  "(%s)." % (score, min_relevance, detail))
+        return {"score": score, "accepted": False, "reason": reason,
+                "signals": signals}
+
+    matched = priority_hits + positive_hits
+    reason = ("Accepted: psychology niche signals: %s (relevance %.1f/100)."
+              % (", ".join(matched), score))
+    return {"score": score, "accepted": True, "reason": reason,
+            "signals": signals}
 
 
 def _niche_vocab(config, bank_topics=None):
@@ -1255,14 +1466,18 @@ def _topic_row(topic, group, config, repetition, bank_topics, vocab,
     outlier_component = round(_clamp(max(outlier_scores)), 1) if outlier_scores else None
     explicit_bank = next((v.get("bank_topic") for v in group
                           if v.get("bank_topic")), None)
-    if explicit_bank and explicit_bank in (bank_topics or []):
+    is_explicit = bool(explicit_bank and explicit_bank in (bank_topics or []))
+    if is_explicit:
         bank_topic, bank_score = explicit_bank, 1.0
     else:
         bank_topic, bank_score = _match_bank_topic(topic, bank_topics)
     in_bank = bank_topic is not None
     blocked = bool(bank_topic and bank_topic in set(repetition.get("blocked_topics") or []))
     repetition_penalty = 100.0 if blocked else 0.0
-    niche = _niche_score(topic, vocab, bank_match=in_bank)
+    group_text = " ".join(str(v.get("title") or "") for v in group)
+    assessment = _assess_niche(topic, group_text, config,
+                               bank_match=in_bank, explicit_bank=is_explicit)
+    niche = assessment["score"]
     final = _weighted_final(audience, recency, outlier_component, niche,
                             repetition_penalty, weights)
 
@@ -1299,12 +1514,15 @@ def _topic_row(topic, group, config, repetition, bank_topics, vocab,
     if recency is not None:
         reasons.append("Recency %.1f/100; newest sampled upload %s."
                        % (recency, _iso(newest)))
-    reasons.append("Niche fit %.1f/100 from keyword overlap with the Mindforge niche." % niche)
+    reasons.append("Niche fit %.1f/100 from configurable psychology keyword rules." % niche)
+    reasons.append(assessment["reason"])
     if in_bank:
         reasons.append("Maps to bank topic '%s' (match %.2f); eligible for generation."
                        % (bank_topic, bank_score))
     else:
         reasons.append("No Mindforge bank topic matched; informational only.")
+    if not assessment["accepted"]:
+        reasons.append("Excluded from research recommendations by the niche filter.")
     if blocked:
         reasons.append("Repetition risk: '%s' is already marked %s; excluded from generation."
                        % (bank_topic,
@@ -1319,6 +1537,10 @@ def _topic_row(topic, group, config, repetition, bank_topics, vocab,
         "bank_match_score": bank_score,
         "in_bank": in_bank,
         "blocked": blocked,
+        "accepted": assessment["accepted"],
+        "rejection_reason": (None if assessment["accepted"]
+                             else assessment["reason"]),
+        "niche_signals": assessment["signals"],
         "scores": {
             "audience_interest": audience,
             "recency": recency,
@@ -1344,8 +1566,31 @@ def _topic_row(topic, group, config, repetition, bank_topics, vocab,
     }
 
 
-def rank_topics(videos, config=None, repetition=None, bank_topics=None, now=None):
-    """Rank topic clusters with an explained, evidence-weighted score."""
+def _dedupe_rows(rows):
+    """Collapse near-duplicate topic rows while keeping their provenance."""
+    kept = []
+    for row in rows:
+        tokens = set(topic_tokens(row["topic"]))
+        duplicate = None
+        for existing in kept:
+            if _jaccard(tokens, set(topic_tokens(existing["topic"]))) >= 0.8:
+                duplicate = existing
+                break
+        if duplicate is not None:
+            duplicate["merged_count"] = duplicate.get("merged_count", 1) + 1
+            duplicate.setdefault("merged_topics", []).append(row["topic"])
+            continue
+        kept.append(row)
+    return kept
+
+
+def rank_topics_detailed(videos, config=None, repetition=None, bank_topics=None,
+                         now=None):
+    """Rank topic clusters and return `(accepted, rejected)`.
+
+    Accepted rows are safe to consider for generation; rejected rows are kept
+    with a concrete `rejection_reason` so the filter is auditable.
+    """
     config = config or default_config()
     repetition = repetition or load_repetition_index()
     bank_topics = bank_topics if bank_topics is not None else load_bank_topics()
@@ -1368,7 +1613,7 @@ def rank_topics(videos, config=None, repetition=None, bank_topics=None, now=None
         best = max(group, key=lambda v: (
             v.get("views") if v.get("views") is not None else -1,
             str(v.get("published_at") or "")))
-        display = guess_topic(best.get("title"))
+        display = extract_topic(best.get("title"))
         medians = _median([v.get("views") for v in group
                            if v.get("views") is not None])
         prepared.append((display, group, medians))
@@ -1380,27 +1625,49 @@ def rank_topics(videos, config=None, repetition=None, bank_topics=None, now=None
         rows.append(_topic_row(display, group, config, repetition, bank_topics,
                                vocab, global_max_median, now))
 
-    rows.sort(key=lambda row: (
-        -(row["scores"]["final"] or 0.0),
-        -(row["scores"]["outlier"] or 0.0),
-        row["topic"].lower()))
+    def sort_key(row):
+        return (
+            -(row["scores"]["final"] or 0.0),
+            -(row["scores"]["outlier"] or 0.0),
+            row["topic"].lower())
+    accepted = _dedupe_rows(sorted(
+        (row for row in rows if row.get("accepted")), key=sort_key))
+    rejected = _dedupe_rows(sorted(
+        (row for row in rows if not row.get("accepted")), key=sort_key))
 
-    kept = []
-    for row in rows:
-        tokens = set(topic_tokens(row["topic"]))
-        duplicate = None
-        for existing in kept:
-            if _jaccard(tokens, set(topic_tokens(existing["topic"]))) >= 0.8:
-                duplicate = existing
-                break
-        if duplicate is not None:
-            duplicate["merged_count"] = duplicate.get("merged_count", 1) + 1
-            duplicate.setdefault("merged_topics", []).append(row["topic"])
-            continue
-        kept.append(row)
-    for index, row in enumerate(kept, 1):
+    for index, row in enumerate(accepted, 1):
         row["rank"] = index
-    return kept
+    for row in rejected:
+        row["rank"] = None
+    return accepted, rejected
+
+
+def rank_topics(videos, config=None, repetition=None, bank_topics=None, now=None):
+    """Rank accepted topic clusters with an explained, evidence-weighted score."""
+    accepted, _rejected = rank_topics_detailed(
+        videos, config=config, repetition=repetition,
+        bank_topics=bank_topics, now=now)
+    return accepted
+
+
+def _video_niche_counts(videos, config, bank_topics):
+    """Count individual videos that pass the same niche rules as clusters."""
+    relevant = irrelevant = 0
+    for video in videos or []:
+        explicit = video.get("bank_topic")
+        if explicit and explicit in (bank_topics or []):
+            relevant += 1
+            continue
+        title = str(video.get("title") or "")
+        topic = extract_topic(title)
+        bank_topic, _score = _match_bank_topic(topic, bank_topics)
+        assessment = _assess_niche(topic, title, config,
+                                   bank_match=bool(bank_topic))
+        if assessment["accepted"]:
+            relevant += 1
+        else:
+            irrelevant += 1
+    return relevant, irrelevant
 
 
 def rank_bank_fallback(bank_topics, config=None, repetition=None, now=None):
@@ -1429,6 +1696,11 @@ def rank_bank_fallback(bank_topics, config=None, repetition=None, now=None):
             "bank_match_score": 1.0,
             "in_bank": True,
             "blocked": False,
+            "accepted": True,
+            "rejection_reason": None,
+            "niche_signals": {
+                "priority": [], "positive": [], "negative": [], "excluded": [],
+            },
             "scores": {
                 "audience_interest": None,
                 "recency": None,
@@ -1469,6 +1741,9 @@ def _history_summary(report):
         "data_quality": report.get("data_quality"),
         "videos_total": (report.get("stats") or {}).get("videos_total", 0),
         "views_available": (report.get("stats") or {}).get("videos_with_views", 0),
+        "videos_relevant": (report.get("stats") or {}).get("videos_relevant", 0),
+        "videos_irrelevant": (report.get("stats") or {}).get("videos_irrelevant", 0),
+        "topics_rejected": (report.get("stats") or {}).get("topics_rejected", 0),
         "outliers": (report.get("stats") or {}).get("outliers", 0),
         "channels": (report.get("stats") or {}).get("channels", 0),
         "top_topics": [
@@ -1639,18 +1914,28 @@ def run_research(offline=False, config_path=None, outdir=None, history_path=None
     repetition = load_repetition_index(content_map_path, state_path)
     bank_topics = load_bank_topics()
 
-    topics = rank_topics(videos, config, repetition, bank_topics, now)
-    if not topics:
-        topics = rank_bank_fallback(bank_topics, config, repetition, now)
-        if topics:
+    topics, rejected_topics = rank_topics_detailed(
+        videos, config, repetition, bank_topics, now)
+    if not videos:
+        fallback = rank_bank_fallback(bank_topics, config, repetition, now)
+        if fallback:
+            topics = fallback
+            rejected_topics = []
             notes.append(
                 "No usable public video data; recommendations fall back to "
                 "unused Mindforge bank topics with null statistics.")
+    elif not topics:
+        notes.append(
+            "Videos were found but none passed the psychology niche filter. "
+            "No research recommendation is available, so Phase 1 selection "
+            "will be used.")
+    videos_relevant, videos_irrelevant = _video_niche_counts(
+        videos, config, bank_topics)
 
     max_topics = config["limits"]["max_recommendations"]
-    topics = topics[:max_topics]
     recommendations = [topic for topic in topics
-                       if topic.get("in_bank") and not topic.get("blocked")]
+                       if topic.get("in_bank") and not topic.get("blocked")
+                       and topic.get("accepted", True) is not False][:max_topics]
 
     views_available = sum(1 for video in videos if video.get("views") is not None)
     if views_available >= 10 and outliers:
@@ -1685,8 +1970,11 @@ def run_research(offline=False, config_path=None, outdir=None, history_path=None
         "clamped 0-100; a 3x video scores about 61, a 6x video scores 100.",
         "RSS exposes views but not duration, so Shorts status is unknown "
         "unless the optional API supplied duration.",
-        "Only topics with in_bank=true and no repetition block may influence "
-        "Phase 1 generation; everything else is informational.",
+        "Niche filter: hard-excluded gaming/celebrity formats, soft-penalised "
+        "entertainment words, and kept topics at or above the configured "
+        "minimum relevance. Rejections and signals are in rejected_topics.",
+        "Only topics with in_bank=true, no repetition block and accepted=true "
+        "may influence Phase 1 generation; everything else is informational.",
         "Estimates are labelled. Missing statistics stay null and are never guessed.",
     ])
 
@@ -1714,6 +2002,7 @@ def run_research(offline=False, config_path=None, outdir=None, history_path=None
                 "outlier_score_cap": config["limits"]["outlier_score_cap"],
             },
             "niche_keywords": config["niche_keywords"],
+            "niche_rules": config["niche_rules"],
             "competitors_configured": len(competitors),
             "discovery_enabled": bool(config["discovery"].get("enabled")),
             "api_key_present": bool(api_key),
@@ -1731,7 +2020,10 @@ def run_research(offline=False, config_path=None, outdir=None, history_path=None
             "videos_truncated": max(0, len(videos) - max_videos),
             "channels": len(channels),
             "outliers": len(outliers),
+            "videos_relevant": videos_relevant,
+            "videos_irrelevant": videos_irrelevant,
             "topics": len(topics),
+            "topics_rejected": len(rejected_topics),
             "recommendations": len(recommendations),
             "manual_candidates": len(manual),
         },
@@ -1740,6 +2032,7 @@ def run_research(offline=False, config_path=None, outdir=None, history_path=None
         "outliers": outliers[:50],
         "hooks": hooks,
         "topics": topics,
+        "rejected_topics": rejected_topics[:50],
         "recommendations": recommendations,
         "warnings": warnings[:50],
         "notes": notes,

@@ -804,6 +804,8 @@ def _research_pick(state, cmap):
     for row in report.get("topics") or []:
         if not isinstance(row, dict) or row.get("in_bank") is not True:
             continue
+        if row.get("accepted") is False:
+            continue
         if row.get("blocked") is True:
             continue
         topic = row.get("bank_topic")

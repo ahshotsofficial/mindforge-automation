@@ -454,6 +454,142 @@ class TestTopics(TempResearch):
             self.assertEqual(row["source"], "offline_bank_fallback")
 
 
+class TestNicheFiltering(TempResearch):
+    def _detailed(self, videos, blocked=(), bank_topics=None, statuses=None):
+        repetition = {
+            "blocked_topics": sorted(blocked),
+            "statuses": statuses or {},
+            "last_dates": {},
+        }
+        return r.rank_topics_detailed(
+            videos, config=self.config, repetition=repetition,
+            bank_topics=bank_topics if bank_topics is not None else g_bank_topics(),
+            now=NOW)
+
+    def test_relevant_psychology_video_is_accepted(self):
+        videos = [
+            video("Filler One", 100), video("Filler Two", 100),
+            video("Filler Three", 100),
+            video("How Habits Rewire Your Brain", 400),
+        ]
+        accepted, _rejected = self._detailed(videos)
+        row = next(row for row in accepted
+                   if "habit" in row["topic"].lower())
+        self.assertTrue(row["accepted"])
+        self.assertIsNone(row["rejection_reason"])
+        self.assertTrue(row["niche_signals"]["priority"])
+        self.assertGreaterEqual(row["scores"]["niche_relevance"], 25.0)
+        self.assertIn("Accepted", " ".join(row["reasons"]))
+
+    def test_gta_gaming_video_is_rejected(self):
+        videos = [
+            video("Filler One", 100), video("Filler Two", 100),
+            video("Filler Three", 100),
+            video("GTA 6 Thoughts", 100000),
+        ]
+        accepted, rejected = self._detailed(videos)
+        self.assertFalse(any("gta" in row["topic"].lower() for row in accepted))
+        row = next(row for row in rejected if "gta" in row["topic"].lower())
+        self.assertFalse(row["accepted"])
+        self.assertIn("gta", row["rejection_reason"].lower())
+        self.assertIn("gta", row["niche_signals"]["excluded"])
+
+    def test_unrelated_entertainment_video_is_rejected(self):
+        videos = [
+            video("Taylor Swift Drama Explained", 100000),
+            video("Kardashian Gossip Update", 80000),
+        ]
+        accepted, rejected = self._detailed(videos)
+        self.assertEqual(accepted, [])
+        self.assertEqual(len(rejected), 2)
+        for row in rejected:
+            self.assertFalse(row["accepted"])
+            self.assertIn("excluded signal", row["rejection_reason"].lower())
+            self.assertTrue(row["niche_signals"]["excluded"])
+
+    def test_psychology_angle_survives_soft_entertainment_penalty(self):
+        accepted, rejected = self._detailed([
+            video("The Psychology of Movies and Fear", 500),
+        ])
+        self.assertEqual(rejected, [])
+        self.assertEqual(len(accepted), 1)
+        row = accepted[0]
+        self.assertTrue(row["accepted"])
+        self.assertIn("psychology", row["niche_signals"]["priority"])
+        # "movie" is only a soft penalty, not a hard exclusion.
+        self.assertIn("movie", row["niche_signals"]["negative"])
+
+    def test_relevant_low_view_outlier_is_retained(self):
+        videos = [
+            video("Filler One", 100), video("Filler Two", 100),
+            video("Filler Three", 100),
+            video("GTA 6 Viral Moment", 50000),
+            video("How Anxiety Shapes Memory", 400),
+        ]
+        accepted, rejected = self._detailed(videos)
+        row = next(row for row in accepted
+                   if "anxiety" in row["topic"].lower())
+        self.assertTrue(row["accepted"])
+        self.assertGreater(row["scores"]["outlier"], 0)
+        self.assertEqual(row["evidence"]["outliers"], 1)
+        self.assertFalse(any("gta" in item["topic"].lower() for item in accepted))
+        self.assertTrue(any("gta" in item["topic"].lower() for item in rejected))
+
+    def test_used_bank_topic_is_blocked_from_generation(self):
+        videos = [
+            video("Filler One", 100), video("Filler Two", 100),
+            video("Filler Three", 100),
+            video("Negativity Bias Explained", 600),
+        ]
+        accepted, _rejected = self._detailed(
+            videos, blocked={"Negativity Bias"},
+            statuses={"Negativity Bias": "made"})
+        row = next(row for row in accepted
+                   if row["bank_topic"] == "Negativity Bias")
+        self.assertTrue(row["blocked"])
+        self.assertEqual(row["scores"]["repetition_penalty"], 100.0)
+        self.assertIn("Repetition risk", " ".join(row["reasons"]))
+        self.assertNotIn(row, [item for item in accepted if not item["blocked"]])
+
+    def test_no_valid_recommendations_leaves_phase1_in_charge(self):
+        self.write_config()
+        self.write_manual([
+            {"title": "GTA 6 Thoughts", "views": 100000,
+             "channel": "Manual", "video_id": "m1"},
+            {"title": "Taylor Swift Drama Explained", "views": 50000,
+             "channel": "Manual", "video_id": "m2"},
+        ])
+        report = self.run_research(offline=False, http_get=FakeHttp({}))
+        self.assertEqual(report["mode"], "manual")
+        self.assertEqual(report["stats"]["videos_relevant"], 0)
+        self.assertEqual(report["stats"]["videos_irrelevant"], 2)
+        self.assertGreater(report["stats"]["topics_rejected"], 0)
+        self.assertEqual(report["topics"], [])
+        self.assertEqual(report["recommendations"], [])
+        self.assertTrue(any("Phase 1" in note for note in report["notes"]))
+
+    def test_offline_fallback_is_still_labelled_and_accepted(self):
+        self.write_config()
+        report = self.run_research(offline=True, persist=False)
+        self.assertGreater(len(report["topics"]), 0)
+        self.assertGreater(len(report["recommendations"]), 0)
+        for row in report["topics"]:
+            self.assertTrue(row["accepted"])
+            self.assertEqual(row["source"], "offline_bank_fallback")
+
+    def test_no_bank_match_for_generic_effect_tokens(self):
+        videos = [
+            video("Filler One", 100), video("Filler Two", 100),
+            video("Filler Three", 100),
+            video("The Effect Explained", 600),
+        ]
+        accepted, rejected = self._detailed(videos)
+        self.assertEqual(accepted, [])
+        self.assertTrue(any("effect" in row["topic"].lower() for row in rejected))
+        for row in rejected:
+            self.assertFalse(row["in_bank"])
+
+
 def g_bank_topics():
     return [entry["topic"] for entry in g.BANK]
 
@@ -1117,6 +1253,13 @@ class TestGenerateIntegration(GenerateSandbox):
     def test_in_bank_false_is_ignored(self):
         self.write_latest([recommendation("Negativity Bias", in_bank=False)])
         _pkg, meta = g.generate_package("2027-07-10")
+        self.assertFalse(meta["source"].startswith("research:"))
+
+    def test_niche_rejected_row_is_ignored(self):
+        row = recommendation("Negativity Bias")
+        row["accepted"] = False
+        self.write_latest([row])
+        _pkg, meta = g.generate_package("2027-07-13")
         self.assertFalse(meta["source"].startswith("research:"))
 
     def test_research_does_not_create_or_modify_latest_on_generate(self):

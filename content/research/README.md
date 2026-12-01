@@ -69,6 +69,7 @@ python research.py --outdir demo    # write latest.json + history to demo/
 - `outliers` — only videos with enough data and `ratio >= outlier_multiple`
 - `hooks` — reusable opening patterns with samples and measured ratios
 - `topics` — ranked suggestions with per-component scores and reasons
+- `rejected_topics` - filtered-out topics with an explicit rejection reason
 - `recommendations` — in-bank, non-blocked topics safe for generation
 - `warnings` and `notes` — every limitation and estimate is explicit
 
@@ -91,12 +92,35 @@ proof of virality.
 | `audience_interest` | Log-scaled relative median views (a proxy, not a promise) |
 | `recency` | Exponential decay from the newest sampled upload |
 | `outlier` | Best transparent outlier score in the cluster |
-| `niche_relevance` | Keyword overlap with the Mindforge niche + bank |
+| `niche_relevance` | Configurable psychology keyword score, with hard exclusions and soft penalties |
 | `repetition_freedom` | `100 - repetition_penalty` from `content_map.json` |
 
 `final` is a weighted average over available components. Missing components are
 skipped instead of being treated as zero, and every reason is written into the
 row.
+
+## Niche filtering
+
+`niche_rules` in `content/research_config.json` makes the filter editable without
+touching code:
+
+| Key | Purpose |
+|---|---|
+| `priority_keywords` | Strong psychology / habits / relationships signals |
+| `positive_keywords` | Supporting self-improvement and mental-health signals |
+| `exclude_keywords` | Hard exclusions for clearly unrelated gaming/celebrity formats |
+| `negative_keywords` | Soft penalties for entertainment words (movie, sports, music) |
+| `min_relevance` | Acceptance threshold (default `25.0`/100) |
+| `negative_penalty` | Points removed per soft entertainment signal (default `15`) |
+| `priority_weight` / `positive_weight` | Points added per matched keyword |
+| `bank_bonus` / `explicit_bank_bonus` | Bonuses for genuine / manual bank matches |
+
+Hard exclusions reject the topic outright. Soft penalties still allow a genuine
+psychology angle such as "the psychology of movies". A bank match must share a
+specific subject token with the bank topic; a lone generic token like `effect`,
+`bias` or `rule` is never enough. Every row exposes `accepted`,
+`rejection_reason`, `niche_signals` and plain-English `reasons`, and rejected
+clusters are kept in `rejected_topics` for audit.
 
 ## Phase 1 integration gate
 
@@ -106,7 +130,8 @@ A recommendation may influence topic selection only when **all** are true:
 1. `schema_version == 1`,
 2. `generated_at` is within 3 days,
 3. the file is valid JSON with at least one topic,
-4. the row has `in_bank: true` and a matching `bank_topic`,
+4. the row has `in_bank: true`, a matching `bank_topic` and is not marked
+   `accepted: false`,
 5. the topic is not blocked by `content_map.json` / `state.json`.
 
 Otherwise Phase 1 selection runs exactly as before. `MF_RESEARCH=0` (or
