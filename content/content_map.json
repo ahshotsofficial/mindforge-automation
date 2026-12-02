@@ -1,8 +1,13 @@
 {
   "version": 1,
-  "updated_at": null,
+  "updated_at": "2026-12-02T08:16:53Z",
   "channel": "Mindforge",
-  "statuses": ["proven", "made", "remix", "skipped"],
+  "statuses": [
+    "proven",
+    "made",
+    "remix",
+    "skipped"
+  ],
   "notes": [
     "Permanent topic memory. state.json remains authoritative for the daily workflow; this file adds status, provenance and future scores.",
     "Status meanings: proven = analytics hit (>= 3x channel median), made = generated and uploaded, remix = intentional re-generation after the bank was exhausted, skipped = deliberately not used.",
@@ -12,158 +17,428 @@
   "topics": {
     "Hedonic Adaptation": {
       "status": "made",
-      "dates": ["2026-11-11"],
+      "dates": [
+        "2026-11-11"
+      ],
       "video_ids": [],
       "hook_ids": [],
-      "scores": {"views": null, "median_ratio": null, "retention": null, "score": null},
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
       "last_generated": "2026-11-11"
     },
     "Dopamine Detox": {
       "status": "made",
-      "dates": ["2026-11-12"],
+      "dates": [
+        "2026-11-12"
+      ],
       "video_ids": [],
       "hook_ids": [],
-      "scores": {"views": null, "median_ratio": null, "retention": null, "score": null},
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
       "last_generated": "2026-11-12"
     },
     "Gratitude's Mechanics": {
       "status": "made",
-      "dates": ["2026-11-13"],
+      "dates": [
+        "2026-11-13"
+      ],
       "video_ids": [],
       "hook_ids": [],
-      "scores": {"views": null, "median_ratio": null, "retention": null, "score": null},
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
       "last_generated": "2026-11-13"
     },
     "Self-Compassion Beats Self-Criticism": {
       "status": "made",
-      "dates": ["2026-11-14"],
+      "dates": [
+        "2026-11-14"
+      ],
       "video_ids": [],
       "hook_ids": [],
-      "scores": {"views": null, "median_ratio": null, "retention": null, "score": null},
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
       "last_generated": "2026-11-14"
     },
     "The Paradox of Choice": {
       "status": "made",
-      "dates": ["2026-11-15"],
+      "dates": [
+        "2026-11-15"
+      ],
       "video_ids": [],
       "hook_ids": [],
-      "scores": {"views": null, "median_ratio": null, "retention": null, "score": null},
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
       "last_generated": "2026-11-15"
     },
     "Anchoring": {
       "status": "made",
-      "dates": ["2026-11-16"],
+      "dates": [
+        "2026-11-16"
+      ],
       "video_ids": [],
       "hook_ids": [],
-      "scores": {"views": null, "median_ratio": null, "retention": null, "score": null},
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
       "last_generated": "2026-11-16"
     },
     "The IKEA Effect": {
       "status": "made",
-      "dates": ["2026-11-17"],
+      "dates": [
+        "2026-11-17"
+      ],
       "video_ids": [],
       "hook_ids": [],
-      "scores": {"views": null, "median_ratio": null, "retention": null, "score": null},
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
       "last_generated": "2026-11-17"
     },
     "Egocentric Bias": {
       "status": "made",
-      "dates": ["2026-11-18"],
+      "dates": [
+        "2026-11-18"
+      ],
       "video_ids": [],
       "hook_ids": [],
-      "scores": {"views": null, "median_ratio": null, "retention": null, "score": null},
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
       "last_generated": "2026-11-18"
     },
     "The Two-Minute Rule": {
       "status": "made",
-      "dates": ["2026-11-19"],
+      "dates": [
+        "2026-11-19"
+      ],
       "video_ids": [],
       "hook_ids": [],
-      "scores": {"views": null, "median_ratio": null, "retention": null, "score": null},
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
       "last_generated": "2026-11-19"
     },
     "Time Affluence": {
       "status": "made",
-      "dates": ["2026-11-20"],
+      "dates": [
+        "2026-11-20"
+      ],
       "video_ids": [],
       "hook_ids": [],
-      "scores": {"views": null, "median_ratio": null, "retention": null, "score": null},
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
       "last_generated": "2026-11-20"
     },
     "Flow State": {
       "status": "made",
-      "dates": ["2026-11-21"],
+      "dates": [
+        "2026-11-21"
+      ],
       "video_ids": [],
       "hook_ids": [],
-      "scores": {"views": null, "median_ratio": null, "retention": null, "score": null},
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
       "last_generated": "2026-11-21"
     },
     "The Ben Franklin Effect": {
       "status": "made",
-      "dates": ["2026-11-22"],
+      "dates": [
+        "2026-11-22"
+      ],
       "video_ids": [],
       "hook_ids": [],
-      "scores": {"views": null, "median_ratio": null, "retention": null, "score": null},
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
       "last_generated": "2026-11-22"
     },
     "The Midpoint Motivation Spike": {
       "status": "made",
-      "dates": ["2026-11-23"],
+      "dates": [
+        "2026-11-23"
+      ],
       "video_ids": [],
       "hook_ids": [],
-      "scores": {"views": null, "median_ratio": null, "retention": null, "score": null},
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
       "last_generated": "2026-11-23"
     },
     "Decision Fatigue": {
       "status": "made",
-      "dates": ["2026-11-24"],
+      "dates": [
+        "2026-11-24"
+      ],
       "video_ids": [],
       "hook_ids": [],
-      "scores": {"views": null, "median_ratio": null, "retention": null, "score": null},
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
       "last_generated": "2026-11-24"
     },
     "Fundamental Attribution Error": {
       "status": "made",
-      "dates": ["2026-11-25"],
+      "dates": [
+        "2026-11-25"
+      ],
       "video_ids": [],
       "hook_ids": [],
-      "scores": {"views": null, "median_ratio": null, "retention": null, "score": null},
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
       "last_generated": "2026-11-25"
     },
     "The Effort Heuristic": {
       "status": "made",
-      "dates": ["2026-11-26"],
+      "dates": [
+        "2026-11-26"
+      ],
       "video_ids": [],
       "hook_ids": [],
-      "scores": {"views": null, "median_ratio": null, "retention": null, "score": null},
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
       "last_generated": "2026-11-26"
     },
     "The Zeigarnik Effect": {
       "status": "made",
-      "dates": ["2026-11-27"],
-      "video_ids": ["HHFFSSlQ6i8"],
+      "dates": [
+        "2026-11-27"
+      ],
+      "video_ids": [
+        "HHFFSSlQ6i8"
+      ],
       "hook_ids": [],
-      "scores": {"views": null, "median_ratio": null, "retention": null, "score": null},
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
       "last_generated": "2026-11-27"
+    },
+    "Emotional Granularity": {
+      "status": "made",
+      "dates": [
+        "2026-11-28"
+      ],
+      "video_ids": [],
+      "hook_ids": [],
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
+      "last_generated": "2026-11-28"
+    },
+    "Loss Aversion": {
+      "status": "made",
+      "dates": [
+        "2026-11-29"
+      ],
+      "video_ids": [],
+      "hook_ids": [],
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
+      "last_generated": "2026-11-29"
+    },
+    "Revenge Bedtime Procrastination": {
+      "status": "made",
+      "dates": [
+        "2026-11-30"
+      ],
+      "video_ids": [],
+      "hook_ids": [],
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
+      "last_generated": "2026-11-30"
+    },
+    "Anxiety's Useful Secret": {
+      "status": "made",
+      "dates": [
+        "2026-12-01"
+      ],
+      "video_ids": [],
+      "hook_ids": [],
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
+      "last_generated": "2026-12-01"
+    },
+    "Temptation Bundling": {
+      "status": "made",
+      "dates": [
+        "2026-12-02"
+      ],
+      "video_ids": [],
+      "hook_ids": [
+        "hk_legacy_02"
+      ],
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
+      "last_generated": "2026-12-02"
     }
   },
   "date_index": {
-    "2026-11-11": {"topic": "Hedonic Adaptation", "hook_id": null},
-    "2026-11-12": {"topic": "Dopamine Detox", "hook_id": null},
-    "2026-11-13": {"topic": "Gratitude's Mechanics", "hook_id": null},
-    "2026-11-14": {"topic": "Self-Compassion Beats Self-Criticism", "hook_id": null},
-    "2026-11-15": {"topic": "The Paradox of Choice", "hook_id": null},
-    "2026-11-16": {"topic": "Anchoring", "hook_id": null},
-    "2026-11-17": {"topic": "The IKEA Effect", "hook_id": null},
-    "2026-11-18": {"topic": "Egocentric Bias", "hook_id": null},
-    "2026-11-19": {"topic": "The Two-Minute Rule", "hook_id": null},
-    "2026-11-20": {"topic": "Time Affluence", "hook_id": null},
-    "2026-11-21": {"topic": "Flow State", "hook_id": null},
-    "2026-11-22": {"topic": "The Ben Franklin Effect", "hook_id": null},
-    "2026-11-23": {"topic": "The Midpoint Motivation Spike", "hook_id": null},
-    "2026-11-24": {"topic": "Decision Fatigue", "hook_id": null},
-    "2026-11-25": {"topic": "Fundamental Attribution Error", "hook_id": null},
-    "2026-11-26": {"topic": "The Effort Heuristic", "hook_id": null},
-    "2026-11-27": {"topic": "The Zeigarnik Effect", "hook_id": null}
+    "2026-11-11": {
+      "topic": "Hedonic Adaptation",
+      "hook_id": null
+    },
+    "2026-11-12": {
+      "topic": "Dopamine Detox",
+      "hook_id": null
+    },
+    "2026-11-13": {
+      "topic": "Gratitude's Mechanics",
+      "hook_id": null
+    },
+    "2026-11-14": {
+      "topic": "Self-Compassion Beats Self-Criticism",
+      "hook_id": null
+    },
+    "2026-11-15": {
+      "topic": "The Paradox of Choice",
+      "hook_id": null
+    },
+    "2026-11-16": {
+      "topic": "Anchoring",
+      "hook_id": null
+    },
+    "2026-11-17": {
+      "topic": "The IKEA Effect",
+      "hook_id": null
+    },
+    "2026-11-18": {
+      "topic": "Egocentric Bias",
+      "hook_id": null
+    },
+    "2026-11-19": {
+      "topic": "The Two-Minute Rule",
+      "hook_id": null
+    },
+    "2026-11-20": {
+      "topic": "Time Affluence",
+      "hook_id": null
+    },
+    "2026-11-21": {
+      "topic": "Flow State",
+      "hook_id": null
+    },
+    "2026-11-22": {
+      "topic": "The Ben Franklin Effect",
+      "hook_id": null
+    },
+    "2026-11-23": {
+      "topic": "The Midpoint Motivation Spike",
+      "hook_id": null
+    },
+    "2026-11-24": {
+      "topic": "Decision Fatigue",
+      "hook_id": null
+    },
+    "2026-11-25": {
+      "topic": "Fundamental Attribution Error",
+      "hook_id": null
+    },
+    "2026-11-26": {
+      "topic": "The Effort Heuristic",
+      "hook_id": null
+    },
+    "2026-11-27": {
+      "topic": "The Zeigarnik Effect",
+      "hook_id": null
+    },
+    "2026-11-28": {
+      "topic": "Emotional Granularity",
+      "hook_id": null
+    },
+    "2026-11-29": {
+      "topic": "Loss Aversion",
+      "hook_id": null
+    },
+    "2026-11-30": {
+      "topic": "Revenge Bedtime Procrastination",
+      "hook_id": null
+    },
+    "2026-12-01": {
+      "topic": "Anxiety's Useful Secret",
+      "hook_id": null
+    },
+    "2026-12-02": {
+      "topic": "Temptation Bundling",
+      "hook_id": "hk_legacy_02",
+      "source": "phase1"
+    }
   }
 }

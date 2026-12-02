@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": null,
+  "updated_at": "2026-12-02T08:16:53Z",
   "channel": "Mindforge",
   "niche": "psychology / human behavior explainers",
   "notes": [
@@ -21,7 +21,10 @@
       "id": "hk_legacy_01",
       "text": "99% of people get this completely backwards.",
       "category": "contrarian",
-      "tags": ["misconception", "percentage"],
+      "tags": [
+        "misconception",
+        "percentage"
+      ],
       "used_count": 0,
       "used_dates": [],
       "last_used": null,
@@ -37,10 +40,15 @@
       "id": "hk_legacy_02",
       "text": "Your brain is doing this to you right now.",
       "category": "relatability",
-      "tags": ["present_tense", "self"],
-      "used_count": 0,
-      "used_dates": [],
-      "last_used": null,
+      "tags": [
+        "present_tense",
+        "self"
+      ],
+      "used_count": 1,
+      "used_dates": [
+        "2026-12-02"
+      ],
+      "last_used": "2026-12-02",
       "performance": {
         "views": null,
         "median_ratio": null,
@@ -53,7 +61,10 @@
       "id": "hk_legacy_03",
       "text": "This explains everything about your last bad week.",
       "category": "relatability",
-      "tags": ["story", "emotion"],
+      "tags": [
+        "story",
+        "emotion"
+      ],
       "used_count": 0,
       "used_dates": [],
       "last_used": null,
@@ -69,7 +80,10 @@
       "id": "hk_legacy_04",
       "text": "You were never taught this. You should have been.",
       "category": "curiosity_gap",
-      "tags": ["missing_knowledge", "authority"],
+      "tags": [
+        "missing_knowledge",
+        "authority"
+      ],
       "used_count": 0,
       "used_dates": [],
       "last_used": null,
@@ -85,7 +99,10 @@
       "id": "hk_legacy_05",
       "text": "Watch this before you blame yourself again.",
       "category": "relatability",
-      "tags": ["self_compassion", "warning"],
+      "tags": [
+        "self_compassion",
+        "warning"
+      ],
       "used_count": 0,
       "used_dates": [],
       "last_used": null,
@@ -101,7 +118,10 @@
       "id": "hk_legacy_06",
       "text": "Psychologists have known this for 40 years.",
       "category": "authority",
-      "tags": ["research", "time_span"],
+      "tags": [
+        "research",
+        "time_span"
+      ],
       "used_count": 0,
       "used_dates": [],
       "last_used": null,
@@ -117,7 +137,10 @@
       "id": "hk_legacy_07",
       "text": "This one diagram explains your whole mood.",
       "category": "curiosity_gap",
-      "tags": ["visual", "promise"],
+      "tags": [
+        "visual",
+        "promise"
+      ],
       "used_count": 0,
       "used_dates": [],
       "last_used": null,
@@ -133,7 +156,10 @@
       "id": "hk_legacy_08",
       "text": "Once you see this, you can't unsee it.",
       "category": "pattern_interrupt",
-      "tags": ["irreversibility", "curiosity"],
+      "tags": [
+        "irreversibility",
+        "curiosity"
+      ],
       "used_count": 0,
       "used_dates": [],
       "last_used": null,
@@ -149,7 +175,10 @@
       "id": "hk_contrarian_09",
       "text": "The reason you do this isn't what you think.",
       "category": "contrarian",
-      "tags": ["misconception", "self"],
+      "tags": [
+        "misconception",
+        "self"
+      ],
       "used_count": 0,
       "used_dates": [],
       "last_used": null,
@@ -165,7 +194,10 @@
       "id": "hk_curiosity_10",
       "text": "Your brain runs this program in the background.",
       "category": "curiosity_gap",
-      "tags": ["metaphor", "automatic"],
+      "tags": [
+        "metaphor",
+        "automatic"
+      ],
       "used_count": 0,
       "used_dates": [],
       "last_used": null,
@@ -181,7 +213,10 @@
       "id": "hk_stakes_11",
       "text": "Nobody warns you about this part.",
       "category": "stakes",
-      "tags": ["hidden_cost", "warning"],
+      "tags": [
+        "hidden_cost",
+        "warning"
+      ],
       "used_count": 0,
       "used_dates": [],
       "last_used": null,
@@ -197,7 +232,10 @@
       "id": "hk_curiosity_12",
       "text": "There's a name for what you felt yesterday.",
       "category": "curiosity_gap",
-      "tags": ["recognition", "naming"],
+      "tags": [
+        "recognition",
+        "naming"
+      ],
       "used_count": 0,
       "used_dates": [],
       "last_used": null,
@@ -213,7 +251,10 @@
       "id": "hk_stakes_13",
       "text": "This is why willpower keeps failing you.",
       "category": "stakes",
-      "tags": ["failure", "self"],
+      "tags": [
+        "failure",
+        "self"
+      ],
       "used_count": 0,
       "used_dates": [],
       "last_used": null,
@@ -229,7 +270,10 @@
       "id": "hk_authority_14",
       "text": "A 40-year-old experiment explains your evening.",
       "category": "authority",
-      "tags": ["research", "everyday"],
+      "tags": [
+        "research",
+        "everyday"
+      ],
       "used_count": 0,
       "used_dates": [],
       "last_used": null,
@@ -245,7 +289,10 @@
       "id": "hk_pattern_15",
       "text": "Stop trying harder. Do this instead.",
       "category": "pattern_interrupt",
-      "tags": ["command", "reframe"],
+      "tags": [
+        "command",
+        "reframe"
+      ],
       "used_count": 0,
       "used_dates": [],
       "last_used": null,
@@ -261,7 +308,10 @@
       "id": "hk_pattern_16",
       "text": "You've felt this a hundred times. Never noticed it.",
       "category": "pattern_interrupt",
-      "tags": ["familiar", "blind_spot"],
+      "tags": [
+        "familiar",
+        "blind_spot"
+      ],
       "used_count": 0,
       "used_dates": [],
       "last_used": null,
