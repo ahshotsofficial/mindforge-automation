@@ -1,0 +1,87 @@
+{
+  "date": "2026-12-04",
+  "channel": "Mindforge",
+  "format": "YouTube Short - 60s, 9:16, stickman animation",
+  "topic": "Spotlight Effect",
+  "truth": "Nobody is watching you. They're busy worrying that YOU'RE watching THEM.",
+  "mechanism": "Your brain treats your perspective as the center of the world. It forgets everyone else has their own spotlight.",
+  "titles": [
+    "This Is Why Spotlight Effect Feels Unstoppable",
+    "What Spotlight Effect Actually Is (Most People Get It Wrong)",
+    "Why Spotlight Effect Controls Your Life (Without You Knowing)"
+  ],
+  "title": "This Is Why Spotlight Effect Feels Unstoppable",
+  "hook": "Psychologists have known this for 40 years.",
+  "description": "Spotlight Effect — explained in 60 seconds.\n\nNobody is watching you. They're busy worrying that YOU'RE watching THEM.\n\nWhat actually happens in your brain: Your brain treats your perspective as the center of the world. It forgets everyone else has their own spotlight.\n\nTry it today: Next time you feel judged, ask: 'What was I thinking about THAT stranger yesterday?' Exactly.\n\nMindforge posts one 60-second psychology explainer every day. Follow so tomorrow's video finds you.\n\n#brainscience, #humanbehavior, #mentalhealth, #mindforge, #mindset, #neuroscience, #psychology, #psychologyfacts, #psychologyshorts, #selfimprovement, #spotlighteffect\n\n#spotlighteffect #shorts",
+  "tags": [
+    "brainscience",
+    "humanbehavior",
+    "mentalhealth",
+    "mindforge",
+    "mindset",
+    "neuroscience",
+    "psychology",
+    "psychologyfacts",
+    "psychologyshorts",
+    "selfimprovement",
+    "spotlighteffect"
+  ],
+  "hashtags": "#brainscience, #humanbehavior, #mentalhealth, #mindforge, #mindset, #neuroscience, #psychology, #psychologyfacts, #psychologyshorts, #selfimprovement, #spotlighteffect",
+  "scenes": [
+    {
+      "role": "HOOK",
+      "time": "0:00 - 0:03",
+      "duration": "3s",
+      "visual": "Stickman stares at viewer, blank face. A question mark pulses above his head. Black background, single white stick figure, thick lines.",
+      "overlay": "PSYCHOLOGISTS HAVE KNOWN THIS FOR 40 YEARS.",
+      "overlay_style": "Large bold, white, center screen. Pop-in animation at 0.2s."
+    },
+    {
+      "role": "SETUP",
+      "time": "0:03 - 0:15",
+      "duration": "12s",
+      "visual": "Stickman says/thinks the common belief. Show a speech bubble: 'Everyone noticed you tripped.' Then a red X strikes through it. Stickman's expression changes to confusion.",
+      "overlay": "EVERYONE NOTICED YOU TRIPPED.  ✗",
+      "overlay_style": "Speech-bubble style text, then red ✗ stamp over it at 0:08."
+    },
+    {
+      "role": "MECHANISM",
+      "time": "0:15 - 0:32",
+      "duration": "17s",
+      "visual": "Split screen: left stickman operates on 'auto' (gear icons spinning above head), right stickman 'sees the loop' (lightbulb). Simple line arrows connect them.",
+      "overlay": "Nobody is watching you. They're busy worrying that\nYOU'RE watching THEM.",
+      "overlay_style": "Lower third, medium bold, white with thin black outline, appears at 0:16."
+    },
+    {
+      "role": "PROOF / CONTRAST",
+      "time": "0:32 - 0:48",
+      "duration": "16s",
+      "visual": "Stickman points at a simple chart/blackboard sketch on the wall (upward line or two contrasting bars). Keep drawing minimal: 2 shapes max.",
+      "overlay": "Gilovich et al. (2000): students wearing\nan embarrassing t-shirt guessed 46% of\nthe room noticed. Actual number: ~23%.",
+      "overlay_style": "Side panel text (right of stickman), medium size, yellow highlight bar behind key words."
+    },
+    {
+      "role": "PAYOFF / CTA",
+      "time": "0:48 - 0:60",
+      "duration": "12s",
+      "visual": "Stickman performs the action (use a simple matching prop: phone, pen, shoe, bed). Then he turns to camera, slight nod. Channel name appears.",
+      "overlay": "Next time you feel judged, ask: 'What was\nI thinking about THAT stranger yesterday?' Exactly.",
+      "overlay_style": "Center screen, bold, white. Then 'MINDFORGE' logo-text fades in bottom center at 0:55."
+    }
+  ],
+  "capcut_notes": [
+    "Canvas: 1080x1920 (9:16). Background: solid black (#000000).",
+    "Stick figure: white (#FFFFFF), round stroke caps, ~14px stroke, no face details except expression changes.",
+    "No voiceover, no music required — but a soft lo-fi loop under 30% volume is allowed.",
+    "One text style set: bold sans (Inter Black / Montserrat ExtraBold), white, 2-3px black outline.",
+    "Total text on screen never exceeds 2 blocks at once. Max ~12 words per overlay.",
+    "Export: 30fps, H.264, bitrate 12-16 Mbps, under 60 seconds for the Shorts feed."
+  ],
+  "narration": [
+    "Psychologists have known this for 40 years.",
+    "You probably believe this: EVERYONE NOTICED YOU TRIPPED. But that's not the full story.",
+    "Nobody is watching you. They're busy worrying that YOU'RE watching THEM. Here's what's happening: Your brain treats your perspective as the center of the world. It forgets everyone else has their own spotlight.",
+    "Gilovich and colleagues in 2000, students wearing an embarrassing t-shirt guessed 46% of the room noticed. Actual number: about 23%.",
+    "Next time you feel judged, ask: 'What was I thinking about THAT stranger yesterday?' Exactly. That's your Mindforge move for today. Follow for tomorrow's."
+  ]
+}

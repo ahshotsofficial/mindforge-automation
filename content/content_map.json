@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-03T08:21:19Z",
+  "updated_at": "2026-12-04T07:11:55Z",
   "channel": "Mindforge",
   "statuses": [
     "proven",
@@ -365,6 +365,23 @@
         "score": null
       },
       "last_generated": "2026-12-03"
+    },
+    "Spotlight Effect": {
+      "status": "made",
+      "dates": [
+        "2026-12-04"
+      ],
+      "video_ids": [],
+      "hook_ids": [
+        "hk_legacy_06"
+      ],
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
+      "last_generated": "2026-12-04"
     }
   },
   "date_index": {
@@ -460,6 +477,11 @@
     "2026-12-03": {
       "topic": "The Takeaway Effect",
       "hook_id": "hk_stakes_11",
+      "source": "phase1"
+    },
+    "2026-12-04": {
+      "topic": "Spotlight Effect",
+      "hook_id": "hk_legacy_06",
       "source": "phase1"
     }
   }
