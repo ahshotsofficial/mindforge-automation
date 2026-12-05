@@ -801,10 +801,18 @@ def _research_pick(state, cmap):
         return None
     bank_index = {item["topic"]: i for i, item in enumerate(BANK)}
     blocked = _blocked_topics(state, cmap)
-    for row in report.get("topics") or []:
+    # New reports expose a separately capped `recommendations` list selected
+    # from the full ranked topics. Prefer it when present; fall back to
+    # `topics` for older or hand-written reports.
+    rows = report.get("recommendations")
+    if not isinstance(rows, list) or not rows:
+        rows = report.get("topics") or []
+    for row in rows:
         if not isinstance(row, dict) or row.get("in_bank") is not True:
             continue
-        if row.get("accepted") is False:
+        # Fail closed: an older/malformed row without an explicit accepted=true
+        # must not be used for generation.
+        if row.get("accepted") is not True:
             continue
         if row.get("blocked") is True:
             continue

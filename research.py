@@ -39,9 +39,11 @@ Integration contract
   * schema_version == 1,
   * generated within the last 3 days (UTC),
   * valid JSON with at least one topic.
-It may then pick a recommendation whose `in_bank` is true and whose bank topic
-is not already blocked by `content_map.json`. Otherwise Phase 1 selection runs
-exactly as before. `MF_RESEARCH=0` disables the whole integration.
+It may then pick a row whose `in_bank` and `accepted` are both true and whose
+bank topic is not already blocked by `content_map.json`; the separately capped
+`recommendations` list is preferred, with `topics` as a fallback for older
+reports. Otherwise Phase 1 selection runs exactly as before.
+`MF_RESEARCH=0` disables the whole integration.
 """
 
 import argparse
@@ -50,6 +52,7 @@ import math
 import os
 import re
 import sys
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -105,6 +108,17 @@ def _as_bool(value, default=False):
     if value is None:
         return default
     return str(value).strip().lower() not in ("0", "false", "off", "no", "")
+
+
+def _is_false_value(value):
+    """True for boolean/numeric false and string spellings of false."""
+    if isinstance(value, bool):
+        return not value
+    if isinstance(value, (int, float)):
+        return value == 0
+    if isinstance(value, str):
+        return value.strip().lower() in ("", "false", "0", "off", "no")
+    return False
 
 
 def _as_text(value, default=""):
@@ -250,6 +264,7 @@ NICHE_POSITIVE_KEYWORDS = [
     "consistency", "routine", "energy", "rest", "recovery", "pain",
     "pleasure", "desire", "craving", "addiction", "impulse", "self control",
     "self discipline", "mind", "friendship", "breakup", "divorce", "social",
+    "novelty", "reward",
 ]
 
 # Hard exclusions are reserved for topics that are clearly outside the niche.
@@ -261,10 +276,17 @@ NICHE_EXCLUDE_KEYWORDS = [
     "playstation", "xbox", "nintendo", "steam deck", "video game",
     "video games", "call of duty", "league of legends", "elden ring",
     "world of warcraft", "destiny 2",
-    "celebrity", "celebrities", "kardashian", "taylor swift", "beyonce",
-    "drake", "gossip", "paparazzi", "red carpet", "reality show",
-    "love island", "reaction video", "prank", "vlog", "unboxing",
+    "kardashian", "taylor swift", "beyonce", "drake", "paparazzi",
+    "red carpet", "reality show", "love island", "reaction video",
+    "vlog", "unboxing",
 ]
+
+# These words are not automatically outside the niche: gossip, celebrity and
+# pranks can be legitimate social-psychology subjects. They are rejected unless
+# the candidate frames them as psychology/behaviour or supplies a specific
+# psychology concept. Celebrity *names* above remain unconditional hard
+# exclusions.
+NICHE_CONTEXTUAL_EXCLUDE_KEYWORDS = ["celebrity", "gossip", "prank"]
 
 NICHE_NEGATIVE_KEYWORDS = [
     "movie", "movies", "film", "films", "series", "episode", "trailer",
@@ -275,11 +297,35 @@ NICHE_NEGATIVE_KEYWORDS = [
     "box office",
 ]
 
+# Broad words are useful supporting signals but are never specific enough to
+# accept a topic on their own. A deployment can override the list through
+# `niche_rules.broad_keywords`.
+NICHE_BROAD_KEYWORDS = [
+    "brain", "mental", "health", "dating", "relationship", "relationships",
+    "emotion", "emotional", "feelings", "mind", "self", "social", "love",
+    "fear", "pain", "pleasure", "desire", "energy", "growth", "goal",
+    "goals", "learning", "confidence", "motivation", "focus", "attention",
+    "memory", "behavior", "behaviour", "thought", "thoughts", "stress",
+    "sleep", "rest", "recovery", "calm", "trust", "connection", "identity",
+    "personality", "happiness", "wellbeing", "communication", "boundary",
+    "boundaries", "life", "people", "human", "psychology", "psychological",
+]
+
 GENERIC_BANK_TOKENS = {
     "effect", "rule", "bias", "theory", "principle", "state", "trap",
     "loop", "spiral", "need", "paradox", "illusion", "error", "fallacy",
     "phenomenon",
 }
+
+# Narrow psychology framing used to allow a contextual exclusion word (for
+# example "The Psychology of Gossip") without reopening celebrity/news recaps.
+PSYCHOLOGY_FRAMING_PATTERNS = (
+    r"\bpsychology\b", r"\bpsychological\b",
+    r"\bscience of\b", r"\bsocial science\b", r"\bbehavioral science\b",
+    r"\bbehavioural science\b", r"\bbrain science\b",
+    r"\bwhy we\b", r"\bwhy do we\b", r"\bwhat makes\b", r"\bthe brain\b",
+    r"\bhuman behavior\b", r"\bhuman behaviour\b",
+)
 
 
 def default_config():
@@ -296,7 +342,9 @@ def default_config():
             "priority_keywords": list(NICHE_PRIORITY_KEYWORDS),
             "positive_keywords": list(NICHE_POSITIVE_KEYWORDS),
             "exclude_keywords": list(NICHE_EXCLUDE_KEYWORDS),
+            "contextual_exclude_keywords": list(NICHE_CONTEXTUAL_EXCLUDE_KEYWORDS),
             "negative_keywords": list(NICHE_NEGATIVE_KEYWORDS),
+            "broad_keywords": list(NICHE_BROAD_KEYWORDS),
             "min_relevance": 25.0,
             "negative_penalty": 15.0,
             "priority_weight": 45.0,
@@ -374,7 +422,9 @@ def _as_keyword_list(value, default):
 
 
 def _normalise_config(cfg):
-    cfg = _deep_merge(default_config(), cfg if isinstance(cfg, dict) else {})
+    provided = cfg if isinstance(cfg, dict) else {}
+    provided_rules = provided.get("niche_rules")
+    cfg = _deep_merge(default_config(), provided)
     for section in ("limits", "thresholds", "weights", "sources",
                     "discovery", "request"):
         if not isinstance(cfg.get(section), dict):
@@ -427,7 +477,8 @@ def _normalise_config(cfg):
     raw_rules = cfg.get("niche_rules")
     rules = _deep_merge(rule_defaults, raw_rules if isinstance(raw_rules, dict) else {})
     for key in ("priority_keywords", "positive_keywords", "exclude_keywords",
-                "negative_keywords"):
+                "contextual_exclude_keywords", "negative_keywords",
+                "broad_keywords"):
         rules[key] = _as_keyword_list(rules.get(key), rule_defaults[key])
     rules["min_relevance"] = round(_clamp(
         _as_float(rules.get("min_relevance"), rule_defaults["min_relevance"])), 1)
@@ -435,6 +486,20 @@ def _normalise_config(cfg):
                 "bank_bonus", "explicit_bank_bonus"):
         rules[key] = round(max(
             0.0, _as_float(rules.get(key), rule_defaults[key])), 1)
+    if not isinstance(provided_rules, dict) or not provided_rules:
+        # Explicit, documented migration: a legacy config that only defines
+        # `niche_keywords` keeps influencing live relevance by treating those
+        # words as priority signals. Production configs already set
+        # `niche_rules`, so their behaviour is unchanged.
+        merged = list(rules["priority_keywords"])
+        seen = {keyword.lower() for keyword in merged}
+        for keyword in cfg["niche_keywords"]:
+            low = str(keyword).strip().lower()
+            if low and low not in seen:
+                merged.append(low)
+                seen.add(low)
+        rules["priority_keywords"] = _as_keyword_list(
+            merged, rule_defaults["priority_keywords"])
     cfg["niche_rules"] = rules
 
     competitors = []
@@ -1241,8 +1306,23 @@ TOPIC_NOISE_WORDS = {
 }
 
 
+_PUNCTUATION_MAP = str.maketrans({
+    "\u2018": "'", "\u2019": "'", "\u02bc": "'", "\u2032": "'",
+    "\u201c": '"', "\u201d": '"', "\u2013": " ", "\u2014": " ",
+    "\u2026": " ",
+})
+
+
+def _normalise_text(value):
+    """Fold unicode punctuation and accents into readable ASCII text."""
+    text = str(value or "").translate(_PUNCTUATION_MAP)
+    text = unicodedata.normalize("NFKD", text)
+    text = "".join(char for char in text if not unicodedata.combining(char))
+    return re.sub(r"\s+", " ", text).strip()
+
+
 def _clean_title(title):
-    text = str(title or "")
+    text = _normalise_text(title)
     text = re.sub(r"https?://\S+", " ", text)
     text = re.sub(r"[#@]\w+", " ", text)
     text = re.sub(r"[^0-9A-Za-z' ]+", " ", text)
@@ -1258,6 +1338,7 @@ def topic_tokens(title):
             low = low[:-2]
         elif low.endswith("s'"):
             low = low[:-1]
+        low = low.strip("'")
         if not low or low in TOPIC_STOPWORDS or low in TOPIC_NOISE_WORDS:
             continue
         if len(low) < 3 and not low.isdigit():
@@ -1266,84 +1347,268 @@ def topic_tokens(title):
     return out
 
 
-def extract_topic(title):
-    """Turn a video title into a compact, readable topic label.
+TOPIC_TRAILING_TRIM = {
+    "shorts", "short", "video", "videos", "youtube", "subscribe", "official",
+    "full", "episode", "episodes", "ep", "pt", "part", "parts", "clip",
+    "clips", "hd", "4k", "lyrics", "audio", "mv", "teaser", "explained",
+    "explains", "again", "feat", "ft",
+}
 
-    Format noise ("SHORTS", "official video", "explained again") and
-    possessives are removed so clusters group by subject rather than upload
-    boilerplate. Behaviour stays compatible with the original guesser.
+
+def extract_topic(title):
+    """Turn a video title into a readable subject label.
+
+    Unicode punctuation and apostrophes are normalised first, then URLs,
+    handles, bracketed asides and trailing channel boilerplate are removed.
+    The label keeps the original wording instead of blindly taking the first
+    four tokens, so contractions such as "Don't" stay readable.
     """
-    tokens = topic_tokens(title)
-    if not tokens:
+    text = _normalise_text(title)
+    text = re.sub(r"https?://\S+", " ", text)
+    text = re.sub(r"[#@]\w+", " ", text)
+    text = re.sub(r"[\(\[]\s*[^)\]]*[\)\]]", " ", text)
+    text = re.split(r"\s*[|•·]\s*", text)[0]
+    text = re.split(r"\s+[-\u2013\u2014]\s+", text)[0]
+    text = re.sub(r"[^0-9A-Za-z' ]+", " ", text)
+    words = [word for word in re.split(r"\s+", text) if word]
+    while words and words[-1].lower().strip("'") in TOPIC_TRAILING_TRIM:
+        words.pop()
+    while words and words[0].lower().strip("'") in TOPIC_TRAILING_TRIM:
+        words.pop(0)
+    if not words:
         cleaned = _clean_title(title)
         return cleaned[:64] if cleaned else "Untitled topic"
-    topic = " ".join(tokens[:4])[:64]
-    return topic[:1].upper() + topic[1:]
+    label = " ".join(words[:8])[:64].strip()
+    return label[:1].upper() + label[1:]
 
 
 def guess_topic(title):
     return extract_topic(title)
 
 
-def _match_bank_topic(topic, bank_topics):
-    """Return (bank_topic, score) when the topic genuinely maps to the bank.
+def _stem_token(token):
+    """Conservative singular form used only for matching and de-duplication."""
+    text = str(token or "").lower()
+    if len(text) <= 3:
+        return text
+    if text.endswith("ies") and len(text) > 4:
+        return text[:-3] + "y"
+    if text.endswith("es") and text[-3:-2] in ("s", "x", "z"):
+        return text[:-2]
+    if text.endswith("ches") or text.endswith("shes"):
+        return text[:-2]
+    if text.endswith("s") and not text.endswith(("ss", "us", "is", "as", "os")):
+        return text[:-1]
+    return text
 
-    A single generic token such as "effect" or "bias" is not enough: without a
-    specific subject token the match would be forced and misleading.
+
+def _signal_key(keyword):
+    return tuple(_stem_token(part) for part in str(keyword or "").split())
+
+
+def _normalised_phrase(text):
+    return " ".join(_stem_token(token) for token in topic_tokens(text))
+
+
+def _broad_token_set(broad_keywords):
+    """Flatten configurable broad phrases into stemmed matching tokens."""
+    tokens = set()
+    for keyword in broad_keywords or []:
+        tokens.update(_stem_token(part)
+                      for part in str(keyword or "").split())
+    return tokens
+
+
+def _psychology_framing(text):
+    """True when a title explicitly frames its subject as psychology."""
+    blob = _clean_title(text).lower()
+    return any(re.search(pattern, blob) for pattern in PSYCHOLOGY_FRAMING_PATTERNS)
+
+
+def _match_bank_topic(topic, bank_topics, extra_texts=None,
+                      broad_keywords=None):
+    """Return (bank_topic, score) when the candidate genuinely maps to BANK.
+
+    The extracted topic, the representative source title and every other source
+    title in the cluster are evaluated as independent texts, so a genuine BANK
+    subject is not missed merely because it appears later in a long title.
+    Broad (`brain`, `memory`, `social`, ...) and generic (`effect`, `bias`, ...)
+    tokens cannot create a match on their own. Exact bank phrases and strong
+    multi-token matches are still preserved.
     """
-    topic_tokens_set = set(topic_tokens(topic))
-    if not topic_tokens_set:
+    texts = [str(topic or "")]
+    for extra in extra_texts or []:
+        if isinstance(extra, (list, tuple, set)):
+            texts.extend(str(item or "") for item in extra)
+        else:
+            texts.append(str(extra or ""))
+    token_sets = [set(_stem_token(token) for token in topic_tokens(text))
+                  for text in texts]
+    token_sets = [tokens for tokens in token_sets if tokens]
+    phrases = {_normalised_phrase(text) for text in texts
+               if _normalised_phrase(text)}
+    if not token_sets:
         return None, 0.0
+
+    broad_tokens = _broad_token_set(
+        NICHE_BROAD_KEYWORDS if broad_keywords is None else broad_keywords)
     best, best_score = None, 0.0
     for bank_topic in bank_topics or []:
-        bank_tokens = set(topic_tokens(bank_topic))
+        bank_tokens = set(_stem_token(token) for token in topic_tokens(bank_topic))
         if not bank_tokens:
             continue
-        if topic.strip().lower() == str(bank_topic).strip().lower():
+        bank_phrase = _normalised_phrase(bank_topic)
+        if bank_phrase and bank_phrase in phrases:
+            # Preserve exact genuine bank concepts even when the phrase contains
+            # a broad word, for example "Sleep & Memory Consolidation".
             return bank_topic, 1.0
-        intersection = topic_tokens_set & bank_tokens
-        if not intersection:
+        bank_specific = (bank_tokens - broad_tokens) - GENERIC_BANK_TOKENS
+        if not bank_specific:
             continue
-        if not (intersection - GENERIC_BANK_TOKENS):
-            # Only words like "effect"/"bias"/"rule" overlap: not genuine.
-            continue
-        jaccard = len(intersection) / float(len(topic_tokens_set | bank_tokens))
-        containment = len(intersection) / float(min(len(topic_tokens_set), len(bank_tokens)))
-        score = max(jaccard, containment * 0.9)
-        if score > best_score:
-            best, best_score = bank_topic, score
+        for candidate_tokens in token_sets:
+            candidate_specific = ((candidate_tokens - broad_tokens)
+                                  - GENERIC_BANK_TOKENS)
+            if not candidate_specific:
+                continue
+            intersection = candidate_specific & bank_specific
+            if not intersection:
+                continue
+            jaccard = len(intersection) / float(
+                len(candidate_tokens | bank_tokens))
+            containment = len(intersection) / float(
+                min(len(candidate_tokens), len(bank_tokens)))
+            score = max(jaccard, containment * 0.9)
+            # A strong multi-token match is preserved even when broad words
+            # make the raw containment ratio look weak: either the candidate's
+            # specific tokens are all part of the bank concept, or every
+            # specific bank token appears in the candidate. A single broad
+            # token never reaches this branch because it is filtered out of
+            # both specific sets above.
+            if (len(candidate_tokens) >= 2
+                    and candidate_specific <= bank_specific):
+                score = max(score, 0.9)
+            if bank_specific <= candidate_specific:
+                score = max(score, 0.9)
+            if score > best_score:
+                best, best_score = bank_topic, score
     if best_score >= 0.5:
         return best, round(best_score, 3)
     return None, round(best_score, 3)
 
 
 def _keyword_present(text, keyword):
-    """Word-boundary keyword match tolerant of simple plurals."""
+    """Word-boundary keyword match tolerant of common plural forms."""
     phrase = re.sub(r"\s+", " ", str(keyword or "").strip().lower())
     if not phrase:
         return False
-    pattern = r"(?<![a-z0-9])%s(?:s|es)?(?![a-z0-9])" % re.escape(phrase)
+    words = phrase.split(" ")
+    last = words[-1]
+    if last.endswith("y") and len(last) > 1 and last[-2] not in "aeiou":
+        variants = [last, last[:-1] + "ies"]
+    elif last.endswith(("s", "x", "z", "ch", "sh")):
+        variants = [last, last + "es"]
+    else:
+        variants = [last, last + "s"]
+    body = "(?:" + "|".join(re.escape(variant) for variant in variants) + ")"
+    prefix = " ".join(words[:-1])
+    if prefix:
+        body = re.escape(prefix) + r"\s+" + body
+    pattern = r"(?<![a-z0-9])" + body + r"(?![a-z0-9])"
     return re.search(pattern, text) is not None
 
 
 def _keyword_hits(text, keywords):
-    return sorted({kw for kw in (keywords or []) if _keyword_present(text, kw)})
+    hits, seen = [], set()
+    for keyword in keywords or []:
+        cleaned = re.sub(r"\s+", " ", str(keyword or "").strip().lower())
+        if not cleaned:
+            continue
+        if not _keyword_present(text, cleaned):
+            continue
+        key = _signal_key(cleaned)
+        if key in seen:
+            continue
+        seen.add(key)
+        hits.append(cleaned)
+    return sorted(hits)
 
 
-def _assess_niche(topic, text, config, bank_match=False, explicit_bank=False):
+def _assess_niche(topic, text, config, bank_match=False, bank_score=0.0,
+                  explicit_bank=False, primary_text=None, manual_texts=None):
     """Score niche fit and explain the accept/reject decision.
 
-    Returns a dict with `score`, `accepted`, `reason` and the concrete
-    `signals` that produced the decision. Hard exclusions are reserved for
-    clearly unrelated gaming/celebrity formats; entertainment words are soft
-    penalties so a genuine psychology angle can still qualify.
+    Acceptance requires at least one genuinely specific psychology concept or
+    behaviour signal. Broad words (``brain``, ``memory``, ``social``, ...) never
+    count as specific, whether they come from priority or positive keywords.
+    Supporting context and genuine BANK matches can strengthen a specific
+    concept but cannot replace it. Hard exclusions always run first, including
+    for every manually supplied source title.
     """
     rules = config.get("niche_rules") or default_config()["niche_rules"]
-    blob = _clean_title("%s %s" % (topic or "", text or "")).lower()
+    primary = primary_text if primary_text is not None else (text or "")
+    blob = _clean_title("%s %s %s" % (topic or "", primary or "", text or "")).lower()
+    primary_blob = _clean_title("%s %s" % (topic or "", primary or "")).lower()
+
     priority_hits = _keyword_hits(blob, rules.get("priority_keywords"))
     positive_hits = _keyword_hits(blob, rules.get("positive_keywords"))
     exclude_hits = _keyword_hits(blob, rules.get("exclude_keywords"))
+    primary_exclude = _keyword_hits(primary_blob, rules.get("exclude_keywords"))
+    contextual_hits = _keyword_hits(
+        blob, rules.get("contextual_exclude_keywords"))
+    primary_contextual = _keyword_hits(
+        primary_blob, rules.get("contextual_exclude_keywords"))
     negative_hits = _keyword_hits(blob, rules.get("negative_keywords"))
+
+    broad_keys = {_signal_key(keyword)
+                  for keyword in (rules.get("broad_keywords") or [])}
+    specific_priority = [keyword for keyword in priority_hits
+                         if _signal_key(keyword) not in broad_keys]
+    specific_positive = [keyword for keyword in positive_hits
+                         if _signal_key(keyword) not in broad_keys]
+    broad_hits = sorted({
+        keyword for keyword in priority_hits + positive_hits
+        if _signal_key(keyword) in broad_keys
+    })
+    priority_keys = {_signal_key(keyword) for keyword in priority_hits}
+    positive_keys = {_signal_key(keyword) for keyword in positive_hits}
+    primary_exclude_keys = {_signal_key(keyword) for keyword in primary_exclude}
+    secondary_exclude = [keyword for keyword in exclude_hits
+                         if _signal_key(keyword) not in primary_exclude_keys]
+    primary_contextual_keys = {_signal_key(keyword)
+                               for keyword in primary_contextual}
+    secondary_contextual = [keyword for keyword in contextual_hits
+                            if _signal_key(keyword) not in primary_contextual_keys]
+
+    framing = _psychology_framing(primary_blob)
+    specific_evidence = specific_priority + specific_positive
+    contextual_allowed = bool(
+        primary_contextual and (framing or specific_evidence))
+    contextual_specific = (primary_contextual
+                           if primary_contextual and framing
+                           and not specific_evidence else [])
+    contextual_support = primary_contextual if contextual_allowed else []
+    contextual_keys = {_signal_key(keyword)
+                       for keyword in contextual_support}
+
+    manual_hard, manual_contextual = [], []
+    for manual_text in manual_texts or []:
+        manual_blob = _clean_title(manual_text).lower()
+        manual_hard.extend(_keyword_hits(
+            manual_blob, rules.get("exclude_keywords")))
+        manual_context = _keyword_hits(
+            manual_blob, rules.get("contextual_exclude_keywords"))
+        if not manual_context:
+            continue
+        manual_priority = _keyword_hits(
+            manual_blob, rules.get("priority_keywords"))
+        manual_positive = _keyword_hits(
+            manual_blob, rules.get("positive_keywords"))
+        manual_specific = [
+            keyword for keyword in manual_priority + manual_positive
+            if _signal_key(keyword) not in broad_keys
+        ]
+        if not (_psychology_framing(manual_blob) or manual_specific):
+            manual_contextual.extend(manual_context)
 
     priority_weight = _as_float(rules.get("priority_weight"), 45.0) or 0.0
     positive_weight = _as_float(rules.get("positive_weight"), 28.0) or 0.0
@@ -1352,6 +1617,8 @@ def _assess_niche(topic, text, config, bank_match=False, explicit_bank=False):
 
     score = min(len(priority_hits), 3) * priority_weight
     score += min(len(positive_hits), 3) * positive_weight
+    contextual_evidence = contextual_specific or contextual_support
+    score += min(len(contextual_evidence), 3) * positive_weight
     score -= min(len(negative_hits), 3) * negative_penalty
     if bank_match:
         score += _as_float(rules.get("bank_bonus"), 30.0) or 0.0
@@ -1364,31 +1631,82 @@ def _assess_niche(topic, text, config, bank_match=False, explicit_bank=False):
         "positive": positive_hits,
         "negative": negative_hits,
         "excluded": exclude_hits,
+        "contextual_excluded": contextual_hits,
+        "broad": broad_hits,
+        "specific": sorted(set(specific_priority + specific_positive
+                               + contextual_specific)),
+        "secondary_excluded": secondary_exclude,
+        "secondary_contextual": secondary_contextual,
+        "manual_excluded": sorted(set(manual_hard + manual_contextual)),
     }
 
-    if exclude_hits and not explicit_bank:
-        reason = ("Rejected: outside the psychology niche (excluded signal: %s)."
-                  % ", ".join(exclude_hits))
+    genuine_bank = bool(bank_match and not explicit_bank)
+    exact_bank = bool(genuine_bank
+                      and (_as_float(bank_score, 0.0) or 0.0) >= 1.0)
+    specific_present = bool(specific_priority or specific_positive
+                            or contextual_specific or genuine_bank)
+    signal_count = len(priority_keys | positive_keys | contextual_keys)
+    if genuine_bank:
+        signal_count += 1
+    if framing:
+        # A framing phrase is supporting context, not a specific concept.
+        signal_count += 1
+    core = specific_present and (
+        signal_count >= 2 or explicit_bank or exact_bank)
+
+    if manual_hard or manual_contextual:
+        excluded = sorted(set(manual_hard + manual_contextual))
+        reason = ("Rejected: outside the psychology niche (excluded signal in "
+                  "manual candidate title: %s)." % ", ".join(excluded))
         return {"score": 0.0, "accepted": False, "reason": reason,
                 "signals": signals}
-    if explicit_bank:
-        reason = ("Accepted: explicit manual bank mapping to a curated Mindforge "
-                  "topic (relevance %.1f/100)." % score)
-        return {"score": score, "accepted": True, "reason": reason,
+    if primary_exclude:
+        reason = ("Rejected: outside the psychology niche (excluded signal in "
+                  "title: %s)." % ", ".join(primary_exclude))
+        return {"score": 0.0, "accepted": False, "reason": reason,
+                "signals": signals}
+    if primary_contextual and not contextual_allowed:
+        reason = ("Rejected: outside the psychology niche (contextual excluded "
+                  "signal in title: %s)." % ", ".join(primary_contextual))
+        return {"score": 0.0, "accepted": False, "reason": reason,
+                "signals": signals}
+    secondary_any = sorted(set(secondary_exclude + secondary_contextual))
+    if secondary_any and not core:
+        reason = ("Rejected: outside the psychology niche (excluded signal: %s)."
+                  % ", ".join(secondary_any))
+        return {"score": 0.0, "accepted": False, "reason": reason,
+                "signals": signals}
+    if not core:
+        evidence = sorted(set(specific_priority + specific_positive
+                              + contextual_specific))
+        if evidence:
+            detail = "only one distinct signal: %s" % ", ".join(evidence)
+        else:
+            detail = "no specific psychology concept"
+        reason = ("Rejected: needs two distinct psychology signals or one "
+                  "specific concept with supporting context (%s)." % detail)
+        return {"score": score, "accepted": False, "reason": reason,
                 "signals": signals}
     if score < min_relevance:
-        if priority_hits or positive_hits:
-            detail = "weak niche signals: %s" % ", ".join(priority_hits + positive_hits)
-        else:
-            detail = "no psychology keywords"
+        evidence = sorted(set(specific_priority + specific_positive
+                              + contextual_specific))
         reason = ("Rejected: niche relevance %.1f/100 is below the %.1f minimum "
-                  "(%s)." % (score, min_relevance, detail))
+                  "(%s)." % (score, min_relevance, ", ".join(evidence)))
         return {"score": score, "accepted": False, "reason": reason,
                 "signals": signals}
 
-    matched = priority_hits + positive_hits
-    reason = ("Accepted: psychology niche signals: %s (relevance %.1f/100)."
-              % (", ".join(matched), score))
+    matched = sorted(set(specific_priority + specific_positive
+                         + contextual_specific))
+    if explicit_bank:
+        reason = ("Accepted: explicit manual bank mapping to a curated Mindforge "
+                  "topic, supported by: %s (relevance %.1f/100)."
+                  % (", ".join(matched), score))
+    else:
+        reason = ("Accepted: psychology niche signals: %s (relevance %.1f/100)."
+                  % (", ".join(matched), score))
+    if secondary_any:
+        reason += (" Excluded words appeared only in secondary sources: %s."
+                   % ", ".join(secondary_any))
     return {"score": score, "accepted": True, "reason": reason,
             "signals": signals}
 
@@ -1437,6 +1755,39 @@ def _weighted_final(audience, recency, outlier, niche, repetition_penalty, weigh
                         / total_weight), 1)
 
 
+def _representative_title(group, config):
+    """Pick the most informative title in a cluster, not just the top-view one.
+
+    Titles with relevant psychology signals and no hard exclusions win over a
+    higher-view title that is off-niche, so an unrelated word in one source
+    title cannot disqualify an otherwise relevant cluster.
+    """
+    rules = config.get("niche_rules") or default_config()["niche_rules"]
+    broad_keys = {_signal_key(keyword)
+                  for keyword in (rules.get("broad_keywords") or [])}
+
+    def strength(video):
+        text = _clean_title(video.get("title")).lower()
+        exclusions = _keyword_hits(text, rules.get("exclude_keywords"))
+        contextual = _keyword_hits(
+            text, rules.get("contextual_exclude_keywords"))
+        contextual_unframed = bool(
+            contextual and not _psychology_framing(text))
+        priority = _keyword_hits(text, rules.get("priority_keywords"))
+        positive = _keyword_hits(text, rules.get("positive_keywords"))
+        specific = [keyword for keyword in priority + positive
+                    if _signal_key(keyword) not in broad_keys]
+        return (
+            0 if (exclusions or contextual_unframed) else 1,
+            len(specific),
+            len(priority) + len(positive),
+            video.get("views") if video.get("views") is not None else -1,
+            str(video.get("published_at") or ""),
+        )
+
+    return max(group, key=strength)
+
+
 def _topic_row(topic, group, config, repetition, bank_topics, vocab,
                global_max_median, now):
     weights = config["weights"]
@@ -1467,16 +1818,34 @@ def _topic_row(topic, group, config, repetition, bank_topics, vocab,
     explicit_bank = next((v.get("bank_topic") for v in group
                           if v.get("bank_topic")), None)
     is_explicit = bool(explicit_bank and explicit_bank in (bank_topics or []))
+    representative = _representative_title(group, config)
+    primary_title = str(representative.get("title") or "")
+    group_titles, manual_texts = [], []
+    for video in group:
+        title = str(video.get("title") or "").strip()
+        if title and title not in group_titles:
+            group_titles.append(title)
+        is_manual = (video.get("source") == "manual"
+                     or "manual" in (video.get("sources") or []))
+        if is_manual and title and title not in manual_texts:
+            manual_texts.append(title)
+    rules = config.get("niche_rules") or default_config()["niche_rules"]
+    broad_keywords = rules.get("broad_keywords") or []
     if is_explicit:
         bank_topic, bank_score = explicit_bank, 1.0
     else:
-        bank_topic, bank_score = _match_bank_topic(topic, bank_topics)
+        bank_topic, bank_score = _match_bank_topic(
+            topic, bank_topics, extra_texts=[primary_title] + group_titles,
+            broad_keywords=broad_keywords)
     in_bank = bank_topic is not None
     blocked = bool(bank_topic and bank_topic in set(repetition.get("blocked_topics") or []))
     repetition_penalty = 100.0 if blocked else 0.0
-    group_text = " ".join(str(v.get("title") or "") for v in group)
+    group_text = " ".join(group_titles)
     assessment = _assess_niche(topic, group_text, config,
-                               bank_match=in_bank, explicit_bank=is_explicit)
+                               bank_match=in_bank, bank_score=bank_score,
+                               explicit_bank=is_explicit,
+                               primary_text=primary_title,
+                               manual_texts=manual_texts)
     niche = assessment["score"]
     final = _weighted_final(audience, recency, outlier_component, niche,
                             repetition_penalty, weights)
@@ -1610,9 +1979,7 @@ def rank_topics_detailed(videos, config=None, repetition=None, bank_topics=None,
 
     prepared = []
     for group in groups.values():
-        best = max(group, key=lambda v: (
-            v.get("views") if v.get("views") is not None else -1,
-            str(v.get("published_at") or "")))
+        best = _representative_title(group, config)
         display = extract_topic(best.get("title"))
         medians = _median([v.get("views") for v in group
                            if v.get("views") is not None])
@@ -1652,17 +2019,26 @@ def rank_topics(videos, config=None, repetition=None, bank_topics=None, now=None
 
 def _video_niche_counts(videos, config, bank_topics):
     """Count individual videos that pass the same niche rules as clusters."""
+    rules = config.get("niche_rules") or default_config()["niche_rules"]
+    broad_keywords = rules.get("broad_keywords") or []
     relevant = irrelevant = 0
     for video in videos or []:
         explicit = video.get("bank_topic")
-        if explicit and explicit in (bank_topics or []):
-            relevant += 1
-            continue
+        is_explicit = bool(explicit and explicit in (bank_topics or []))
         title = str(video.get("title") or "")
         topic = extract_topic(title)
-        bank_topic, _score = _match_bank_topic(topic, bank_topics)
-        assessment = _assess_niche(topic, title, config,
-                                   bank_match=bool(bank_topic))
+        if is_explicit:
+            bank_topic, bank_score = explicit, 1.0
+        else:
+            bank_topic, bank_score = _match_bank_topic(
+                topic, bank_topics, extra_texts=[title],
+                broad_keywords=broad_keywords)
+        is_manual = (video.get("source") == "manual"
+                     or "manual" in (video.get("sources") or []))
+        assessment = _assess_niche(
+            topic, title, config, bank_match=bool(bank_topic),
+            bank_score=bank_score, explicit_bank=is_explicit, primary_text=title,
+            manual_texts=[title] if is_manual and title else None)
         if assessment["accepted"]:
             relevant += 1
         else:
@@ -1700,6 +2076,9 @@ def rank_bank_fallback(bank_topics, config=None, repetition=None, now=None):
             "rejection_reason": None,
             "niche_signals": {
                 "priority": [], "positive": [], "negative": [], "excluded": [],
+                "contextual_excluded": [], "broad": [], "specific": [],
+                "secondary_excluded": [], "secondary_contextual": [],
+                "manual_excluded": [],
             },
             "scores": {
                 "audience_interest": None,
@@ -1933,9 +2312,18 @@ def run_research(offline=False, config_path=None, outdir=None, history_path=None
         videos, config, bank_topics)
 
     max_topics = config["limits"]["max_recommendations"]
-    recommendations = [topic for topic in topics
-                       if topic.get("in_bank") and not topic.get("blocked")
-                       and topic.get("accepted", True) is not False][:max_topics]
+    topics_total = len(topics)
+    rejected_total = len(rejected_topics)
+    # Recommendations are selected from the full ranked list, then capped
+    # independently. They must not disappear merely because a non-bank topic
+    # occupies one of the capped `topics` slots.
+    recommendations = [
+        topic for topic in topics
+        if topic.get("in_bank") is True and not topic.get("blocked")
+        and topic.get("accepted") is True
+    ][:max_topics]
+    topics = topics[:max_topics]
+    rejected_topics = rejected_topics[:max_topics]
 
     views_available = sum(1 for video in videos if video.get("views") is not None)
     if views_available >= 10 and outliers:
@@ -1970,11 +2358,15 @@ def run_research(offline=False, config_path=None, outdir=None, history_path=None
         "clamped 0-100; a 3x video scores about 61, a 6x video scores 100.",
         "RSS exposes views but not duration, so Shorts status is unknown "
         "unless the optional API supplied duration.",
-        "Niche filter: hard-excluded gaming/celebrity formats, soft-penalised "
-        "entertainment words, and kept topics at or above the configured "
-        "minimum relevance. Rejections and signals are in rejected_topics.",
+        "Niche filter: hard-excluded gaming/celebrity-name formats, narrowly "
+        "framed contextual exclusions (gossip/celebrity/prank), soft-penalised "
+        "entertainment words, and a requirement for at least one genuinely "
+        "specific psychology concept. Broad words such as 'brain', 'memory' or "
+        "even two broad words together are never enough. Rejections and signals "
+        "are in rejected_topics.",
         "Only topics with in_bank=true, no repetition block and accepted=true "
-        "may influence Phase 1 generation; everything else is informational.",
+        "may influence Phase 1 generation; everything else is informational. "
+        "All lists are capped by limits.max_recommendations.",
         "Estimates are labelled. Missing statistics stay null and are never guessed.",
     ])
 
@@ -2023,7 +2415,9 @@ def run_research(offline=False, config_path=None, outdir=None, history_path=None
             "videos_relevant": videos_relevant,
             "videos_irrelevant": videos_irrelevant,
             "topics": len(topics),
+            "topics_total": topics_total,
             "topics_rejected": len(rejected_topics),
+            "topics_rejected_total": rejected_total,
             "recommendations": len(recommendations),
             "manual_candidates": len(manual),
         },
@@ -2032,7 +2426,7 @@ def run_research(offline=False, config_path=None, outdir=None, history_path=None
         "outliers": outliers[:50],
         "hooks": hooks,
         "topics": topics,
-        "rejected_topics": rejected_topics[:50],
+        "rejected_topics": rejected_topics,
         "recommendations": recommendations,
         "warnings": warnings[:50],
         "notes": notes,

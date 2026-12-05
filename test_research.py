@@ -363,7 +363,7 @@ class TestTopics(TempResearch):
 
     def test_guess_topic_and_tokens(self):
         self.assertEqual(r.guess_topic("Why Your Brain Craves Novelty"),
-                         "Why brain craves novelty")
+                         "Why Your Brain Craves Novelty")
         self.assertEqual(r.guess_topic("   "), "Untitled topic")
         self.assertEqual(r.topic_tokens("The Zeigarnik Effect"), ["zeigarnik", "effect"])
 
@@ -509,13 +509,17 @@ class TestNicheFiltering(TempResearch):
 
     def test_psychology_angle_survives_soft_entertainment_penalty(self):
         accepted, rejected = self._detailed([
-            video("The Psychology of Movies and Fear", 500),
+            video("The Psychology of Movies and Anxiety", 500),
         ])
         self.assertEqual(rejected, [])
         self.assertEqual(len(accepted), 1)
         row = accepted[0]
         self.assertTrue(row["accepted"])
         self.assertIn("psychology", row["niche_signals"]["priority"])
+        self.assertIn("psychology", row["niche_signals"]["broad"])
+        # "anxiety" is a genuinely specific concept, so the broad framing word
+        # plus the soft entertainment penalty still passes.
+        self.assertIn("anxiety", row["niche_signals"]["specific"])
         # "movie" is only a soft penalty, not a hard exclusion.
         self.assertIn("movie", row["niche_signals"]["negative"])
 
@@ -589,6 +593,314 @@ class TestNicheFiltering(TempResearch):
         for row in rejected:
             self.assertFalse(row["in_bank"])
 
+    # -- Phase 5: strict acceptance rules ----------------------------------
+    def test_single_broad_keyword_is_never_enough(self):
+        for title in ("Brain", "Mental", "Dating", "Relationship Advice",
+                      "Health Update"):
+            accepted, rejected = self._detailed([video(title, 100)])
+            self.assertEqual(accepted, [], title)
+            self.assertTrue(rejected, title)
+            self.assertFalse(rejected[0]["accepted"], title)
+            self.assertIn("two distinct",
+                          rejected[0]["rejection_reason"].lower(), title)
+
+    def test_broad_keyword_with_supporting_context_is_accepted(self):
+        accepted, rejected = self._detailed([
+            video("How Anxiety Shapes Memory", 400),
+        ])
+        self.assertEqual(rejected, [])
+        self.assertEqual(len(accepted), 1)
+        row = accepted[0]
+        self.assertTrue(row["accepted"])
+        # The broad positive word "memory" may strengthen the score, but it is
+        # not specific. "anxiety" is the genuinely specific concept.
+        self.assertIn("memory", row["niche_signals"]["broad"])
+        self.assertIn("anxiety", row["niche_signals"]["specific"])
+        self.assertNotIn("memory", row["niche_signals"]["specific"])
+
+    def test_broad_word_pairs_are_never_specific(self):
+        for title in ("Memory and Focus", "Confidence and Motivation",
+                      "Stress and Sleep", "Love and Fear", "Brain and Memory"):
+            accepted, rejected = self._detailed([video(title, 100)])
+            self.assertEqual(accepted, [], title)
+            self.assertEqual(len(rejected), 1, title)
+            row = rejected[0]
+            self.assertFalse(row["accepted"], title)
+            self.assertEqual(row["niche_signals"]["specific"], [], title)
+            self.assertTrue(row["niche_signals"]["broad"], title)
+            self.assertIn("no specific psychology concept",
+                          row["rejection_reason"].lower(), title)
+
+    def test_two_specific_psychology_signals_are_accepted(self):
+        accepted, _rejected = self._detailed([
+            video("How Anxiety Rewires Your Habits", 400),
+        ])
+        self.assertEqual(len(accepted), 1)
+        self.assertTrue(accepted[0]["accepted"])
+        self.assertTrue(accepted[0]["niche_signals"]["specific"])
+
+    def test_single_specific_signal_without_context_is_rejected(self):
+        accepted, rejected = self._detailed([video("Dysregulation", 400)])
+        self.assertEqual(accepted, [])
+        self.assertIn("two distinct", rejected[0]["rejection_reason"].lower())
+
+    def test_unicode_apostrophe_label_is_readable(self):
+        label = r.extract_topic(
+            "Why We Don\u2019t Have Much Choice in Dating (Despite the Apps)")
+        self.assertIn("Don't", label)
+        self.assertNotIn("Don t", label)
+        self.assertNotIn("Despite", label)
+        self.assertEqual(r.extract_topic(None), "Untitled topic")
+
+    def test_plural_and_possessive_keyword_matching(self):
+        self.assertTrue(r._keyword_present("how memories shape decisions", "memory"))
+        self.assertTrue(r._keyword_present("the biases we carry", "bias"))
+        self.assertTrue(r._keyword_present("brain's reward system", "reward"))
+        self.assertFalse(r._keyword_present("biologically unrelated", "bias"))
+
+    def test_bank_match_uses_source_title_not_only_the_label(self):
+        accepted, _rejected = self._detailed([
+            video("Why Unfinished Tasks Haunt Your Memory | "
+                  "The Zeigarnik Effect", 500),
+        ])
+        self.assertEqual(len(accepted), 1)
+        row = accepted[0]
+        self.assertNotIn("zeigarnik", row["topic"].lower())
+        self.assertEqual(row["bank_topic"], "The Zeigarnik Effect")
+        self.assertTrue(row["in_bank"])
+
+    def test_manual_bank_topic_cannot_bypass_hard_exclusion(self):
+        self.write_manual([{
+            "title": "Kardashian Gossip Update",
+            "views": 1000,
+            "bank_topic": "Negativity Bias",
+            "video_id": "m1",
+        }])
+        videos, _warnings = r.load_manual_candidates(
+            self.manual_path, self.config)
+        accepted, rejected = r.rank_topics_detailed(
+            videos, self.config,
+            repetition={"blocked_topics": [], "statuses": {}, "last_dates": {}},
+            bank_topics=g_bank_topics(), now=NOW)
+        self.assertEqual(accepted, [])
+        self.assertTrue(rejected)
+        self.assertIn("excluded", rejected[0]["rejection_reason"].lower())
+        self.assertFalse(rejected[0]["accepted"])
+
+    def test_excluded_word_only_in_secondary_title_keeps_cluster(self):
+        videos = [
+            video("Dopamine Habits Loop Prank", 100),
+            video("Dopamine Habits Loop Reward", 500),
+        ]
+        accepted, rejected = self._detailed(videos)
+        self.assertEqual(len(accepted), 1)
+        row = accepted[0]
+        self.assertTrue(row["accepted"])
+        self.assertIn("prank", row["niche_signals"]["secondary_contextual"])
+        self.assertEqual(rejected, [])
+
+    def test_researched_secondary_hard_exclusion_keeps_cluster(self):
+        videos = [
+            video("Dopamine Habits Loop GTA", 100),
+            video("Dopamine Habits Loop Reward", 500),
+        ]
+        accepted, rejected = self._detailed(videos)
+        self.assertEqual(len(accepted), 1)
+        row = accepted[0]
+        self.assertTrue(row["accepted"])
+        self.assertIn("gta", row["niche_signals"]["secondary_excluded"])
+        self.assertEqual(rejected, [])
+
+    def test_manual_excluded_title_cannot_hide_behind_representative(self):
+        videos = [
+            video("Dopamine Habits Loop Kardashian", 100, source="manual"),
+            video("Dopamine Habits Loop Reward", 500),
+        ]
+        accepted, rejected = self._detailed(videos)
+        self.assertEqual(accepted, [])
+        self.assertEqual(len(rejected), 1)
+        row = rejected[0]
+        self.assertFalse(row["accepted"])
+        self.assertIn("kardashian", row["niche_signals"]["manual_excluded"])
+        self.assertIn("manual candidate title",
+                      row["rejection_reason"].lower())
+
+    def test_manual_contextual_exclusion_cannot_hide_behind_representative(self):
+        videos = [
+            video("Celebrity Gossip Update", 100, source="manual"),
+            video("Celebrity Gossip Update Anxiety", 500),
+        ]
+        accepted, rejected = self._detailed(videos)
+        self.assertEqual(accepted, [])
+        self.assertEqual(len(rejected), 1)
+        row = rejected[0]
+        self.assertFalse(row["accepted"])
+        self.assertIn("celebrity", row["niche_signals"]["manual_excluded"])
+        self.assertIn("gossip", row["niche_signals"]["manual_excluded"])
+
+    def test_broad_token_cannot_match_multiword_bank_concept(self):
+        bank = g_bank_topics()
+        broad = self.config["niche_rules"]["broad_keywords"]
+        for title in ("Self", "Social", "Growth", "Motivation", "Attention",
+                      "Memory", "Sleep"):
+            match, score = r._match_bank_topic(
+                title, bank, broad_keywords=broad)
+            self.assertIsNone(match, title)
+            self.assertLess(score, 0.5, title)
+
+    def test_exact_and_strong_bank_concepts_still_match(self):
+        bank = g_bank_topics()
+        broad = self.config["niche_rules"]["broad_keywords"]
+        for title in ("Negativity Bias", "Spotlight Effect",
+                      "The Zeigarnik Effect", "Sleep & Memory Consolidation"):
+            match, score = r._match_bank_topic(
+                title, bank, broad_keywords=broad)
+            self.assertEqual(match, title)
+            self.assertEqual(score, 1.0)
+        match, score = r._match_bank_topic(
+            "Why Unfinished Tasks Haunt Your Memory | The Zeigarnik Effect",
+            bank, broad_keywords=broad)
+        self.assertEqual(match, "The Zeigarnik Effect")
+        self.assertGreaterEqual(score, 0.9)
+
+    def test_exact_bank_concept_can_supply_specific_evidence(self):
+        accepted, rejected = self._detailed([video("Spotlight Effect", 500)])
+        self.assertEqual(rejected, [])
+        self.assertEqual(len(accepted), 1)
+        row = accepted[0]
+        self.assertTrue(row["accepted"])
+        self.assertEqual(row["bank_topic"], "Spotlight Effect")
+        self.assertTrue(row["in_bank"])
+        self.assertIn("Maps to bank topic", " ".join(row["reasons"]))
+
+    def test_contextual_exclusions_allow_psychology_framing(self):
+        for title in ("The Psychology of Gossip", "Why We Gossip"):
+            accepted, rejected = self._detailed([video(title, 400)])
+            self.assertEqual(rejected, [], title)
+            self.assertEqual(len(accepted), 1, title)
+            row = accepted[0]
+            self.assertTrue(row["accepted"], title)
+            self.assertIn("gossip",
+                          row["niche_signals"]["contextual_excluded"], title)
+            self.assertTrue(row["niche_signals"]["specific"], title)
+
+    def test_unframed_gossip_celebrity_and_prank_are_rejected(self):
+        cases = {
+            "Celebrity Gossip Update": {"celebrity", "gossip"},
+            "Why You Should Care About Celebrity Gossip":
+                {"celebrity", "gossip"},
+            "Prank Video Compilation": {"prank"},
+            "Kardashian Gossip Update": {"kardashian"},
+            "Taylor Swift Drama": {"taylor swift"},
+        }
+        for title, expected in cases.items():
+            accepted, rejected = self._detailed([video(title, 500)])
+            self.assertEqual(accepted, [], title)
+            self.assertEqual(len(rejected), 1, title)
+            row = rejected[0]
+            self.assertFalse(row["accepted"], title)
+            signals = row["niche_signals"]
+            seen = set(signals["excluded"]) | set(
+                signals["contextual_excluded"])
+            self.assertTrue(expected & seen, title)
+            self.assertIn("excluded", row["rejection_reason"].lower(), title)
+
+    def test_malformed_text_is_handled_safely(self):
+        result = r._assess_niche(None, None, self.config)
+        self.assertFalse(result["accepted"])
+        self.assertIsInstance(result["reason"], str)
+        self.assertEqual(r.topic_tokens(None), [])
+        self.assertEqual(r.extract_topic("   "), "Untitled topic")
+
+    def test_manual_candidate_exclusion_blocks_recommendation(self):
+        self.write_config()
+        self.write_manual([{
+            "title": "GTA 6 Thoughts",
+            "views": 1000,
+            "bank_topic": "Negativity Bias",
+            "video_id": "m1",
+        }])
+        report = self.run_research(offline=False, http_get=FakeHttp({}))
+        self.assertEqual(report["topics"], [])
+        self.assertEqual(report["recommendations"], [])
+        self.assertEqual(report["stats"]["videos_relevant"], 0)
+        self.assertEqual(report["stats"]["videos_irrelevant"], 1)
+
+    def test_max_recommendations_caps_all_lists_and_keeps_order(self):
+        self.write_config(limits={"max_recommendations": 2})
+        report = self.run_research(offline=True, persist=False)
+        self.assertLessEqual(len(report["topics"]), 2)
+        self.assertLessEqual(len(report["recommendations"]), 2)
+        self.assertLessEqual(len(report["rejected_topics"]), 2)
+        self.assertGreater(report["stats"]["topics_total"], 2)
+        expected = [row["topic"] for row in report["topics"]
+                    if row["in_bank"] and not row["blocked"]][:2]
+        self.assertEqual([row["topic"] for row in report["recommendations"]],
+                         expected)
+
+    def test_recommendations_are_selected_before_topic_cap(self):
+        self.write_config(limits={"max_recommendations": 1})
+        self.write_manual([
+            {"title": "Anxiety Rewires Habits", "views": 1000000,
+             "channel": "Manual", "video_id": "m1"},
+            {"title": "Negativity Bias Explained", "views": 100,
+             "channel": "Manual", "video_id": "m2"},
+            {"title": "Spotlight Effect Explained", "views": 100,
+             "channel": "Manual", "video_id": "m3"},
+            {"title": "Filler One", "views": 100,
+             "channel": "Manual", "video_id": "m4"},
+        ])
+        report = self.run_research(offline=False, http_get=FakeHttp({}))
+        self.assertEqual(len(report["topics"]), 1)
+        top = report["topics"][0]
+        self.assertFalse(top["in_bank"])
+        self.assertEqual(len(report["recommendations"]), 1)
+        rec = report["recommendations"][0]
+        self.assertTrue(rec["in_bank"])
+        self.assertTrue(rec["accepted"])
+        # The recommendation came from the full ranked list, not from the
+        # already-capped non-bank `topics` slice.
+        self.assertNotEqual(rec["topic"], top["topic"])
+
+    def test_rejected_topics_cap_uses_actual_rejected_rows(self):
+        self.write_config(limits={"max_recommendations": 2})
+        self.write_manual([
+            {"title": "Negativity Bias Explained", "views": 500,
+             "channel": "Manual", "video_id": "m1"},
+            {"title": "GTA 6 Thoughts", "views": 100000,
+             "channel": "Manual", "video_id": "m2"},
+            {"title": "Taylor Swift Drama", "views": 90000,
+             "channel": "Manual", "video_id": "m3"},
+            {"title": "Kardashian Gossip Update", "views": 80000,
+             "channel": "Manual", "video_id": "m4"},
+            {"title": "Prank Video Compilation", "views": 70000,
+             "channel": "Manual", "video_id": "m5"},
+        ])
+        report = self.run_research(offline=False, http_get=FakeHttp({}))
+        self.assertEqual(len(report["rejected_topics"]), 2)
+        self.assertGreater(report["stats"]["topics_rejected_total"], 2)
+        for row in report["rejected_topics"]:
+            self.assertFalse(row["accepted"])
+
+    def test_legacy_config_affects_runtime_relevance(self):
+        # A legacy config has no `niche_rules`; its niche_keywords are promoted
+        # to live priority signals at runtime, not merely in load_config().
+        self.config_path.write_text(json.dumps({
+            "niche_keywords": ["customsignal"],
+            "limits": {"max_recommendations": 10},
+        }), encoding="utf-8")
+        self.write_manual([{
+            "title": "Customsignal and Anxiety", "views": 500,
+            "channel": "Manual", "video_id": "m1",
+        }])
+        report = self.run_research(offline=False, http_get=FakeHttp({}))
+        row = next(row for row in report["topics"]
+                   if "customsignal" in row["topic"].lower())
+        self.assertTrue(row["accepted"])
+        self.assertIn("customsignal", row["niche_signals"]["priority"])
+        self.assertIn("customsignal",
+                      report["config"]["niche_rules"]["priority_keywords"])
+
 
 def g_bank_topics():
     return [entry["topic"] for entry in g.BANK]
@@ -617,6 +929,44 @@ class TestConfigAndManual(TempResearch):
         config = r.load_config(self.config_path)
         self.assertEqual(config["thresholds"]["outlier_multiple"], 3.0)
         self.assertEqual(config["competitors"], [])
+
+    def test_legacy_niche_keywords_are_promoted_when_rules_absent(self):
+        self.config_path.write_text(json.dumps({
+            "niche_keywords": ["customsignal"],
+            "limits": {"last_n": 5},
+        }), encoding="utf-8")
+        config = r.load_config(self.config_path)
+        self.assertIn("customsignal", config["niche_keywords"])
+        self.assertIn("customsignal", config["niche_rules"]["priority_keywords"])
+
+    def test_explicit_niche_rules_disable_legacy_promotion(self):
+        self.config_path.write_text(json.dumps({
+            "niche_keywords": ["customsignal"],
+            "niche_rules": {"priority_keywords": ["anxiety"]},
+        }), encoding="utf-8")
+        config = r.load_config(self.config_path)
+        self.assertEqual(config["niche_rules"]["priority_keywords"], ["anxiety"])
+        self.assertEqual(config["niche_keywords"], ["customsignal"])
+
+    def test_broad_keywords_are_configurable_and_defaulted(self):
+        self.config_path.write_text(json.dumps({
+            "niche_rules": {"broad_keywords": ["brain"]},
+        }), encoding="utf-8")
+        config = r.load_config(self.config_path)
+        self.assertEqual(config["niche_rules"]["broad_keywords"], ["brain"])
+        default = r.default_config()["niche_rules"]
+        self.assertIn("dating", default["broad_keywords"])
+
+    def test_string_false_values_are_treated_as_false(self):
+        self.assertTrue(r._is_false_value(False))
+        self.assertTrue(r._is_false_value("false"))
+        self.assertTrue(r._is_false_value(" OFF "))
+        self.assertTrue(r._is_false_value(0))
+        self.assertTrue(r._is_false_value(0.0))
+        self.assertTrue(r._is_false_value(""))
+        self.assertFalse(r._is_false_value(True))
+        self.assertFalse(r._is_false_value("true"))
+        self.assertFalse(r._is_false_value(None))
 
     def test_missing_manual_file_is_not_an_error(self):
         videos, warnings = r.load_manual_candidates(self.manual_path)
@@ -653,7 +1003,7 @@ class TestConfigAndManual(TempResearch):
 
     def test_manual_bank_topic_maps_explicitly(self):
         self.write_manual([{
-            "title": "A title that does not mention the bank topic",
+            "title": "Negativity Bias Explained",
             "views": 100,
             "bank_topic": "Negativity Bias",
         }])
@@ -664,6 +1014,29 @@ class TestConfigAndManual(TempResearch):
             bank_topics=g_bank_topics(), now=NOW)
         self.assertEqual(rows[0]["bank_topic"], "Negativity Bias")
         self.assertTrue(rows[0]["in_bank"])
+        self.assertTrue(rows[0]["accepted"])
+        self.assertIn("negativity", rows[0]["niche_signals"]["specific"])
+        self.assertIn("explicit manual bank mapping",
+                      " ".join(rows[0]["reasons"]).lower())
+
+    def test_manual_bank_topic_does_not_approve_unrelated_title(self):
+        self.write_manual([{
+            "title": "A title that does not mention the bank topic",
+            "views": 100,
+            "bank_topic": "Negativity Bias",
+        }])
+        videos, _warnings = r.load_manual_candidates(self.manual_path, self.config)
+        accepted, rejected = r.rank_topics_detailed(
+            videos, self.config,
+            repetition={"blocked_topics": [], "statuses": {}, "last_dates": {}},
+            bank_topics=g_bank_topics(), now=NOW)
+        self.assertEqual(accepted, [])
+        self.assertEqual(len(rejected), 1)
+        row = rejected[0]
+        self.assertFalse(row["accepted"])
+        self.assertTrue(row["in_bank"])
+        self.assertIn("no specific psychology concept",
+                      row["rejection_reason"].lower())
 
 
 # ---------------------------------------------------------------------------
@@ -1103,6 +1476,7 @@ def recommendation(topic, blocked=False, in_bank=True):
         "bank_topic": topic,
         "in_bank": in_bank,
         "blocked": blocked,
+        "accepted": True,
         "confidence": "low",
         "scores": {"final": 90.0},
         "reasons": ["test"],
@@ -1149,15 +1523,18 @@ class GenerateSandbox(unittest.TestCase):
         return json.loads(Path(path).read_text(encoding="utf-8"))
 
     def write_latest(self, topics, generated_at=None, schema=1,
-                     mode="offline"):
+                     mode="offline", recommendations=None):
         path = Path(g.RESEARCH_LATEST_FILE)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({
+        payload = {
             "schema_version": schema,
             "generated_at": generated_at or fresh_iso(),
             "mode": mode,
             "topics": topics,
-        }), encoding="utf-8")
+        }
+        if recommendations is not None:
+            payload["recommendations"] = recommendations
+        path.write_text(json.dumps(payload), encoding="utf-8")
         return path
 
     def block_topic(self, topic):
@@ -1250,6 +1627,16 @@ class TestGenerateIntegration(GenerateSandbox):
         _pkg, meta = g.generate_package("2027-07-09")
         self.assertFalse(meta["source"].startswith("research:"))
 
+    def test_separate_recommendations_list_is_used_when_topics_are_capped(self):
+        # `topics` can be capped to non-bank rows; the independent
+        # `recommendations` list must still drive Phase 1 selection.
+        self.write_latest(
+            [recommendation("Underwater Basket Weaving", in_bank=False)],
+            recommendations=[recommendation("Negativity Bias")])
+        pkg, meta = g.generate_package("2027-07-09")
+        self.assertEqual(pkg["topic"], "Negativity Bias")
+        self.assertTrue(meta["source"].startswith("research:"))
+
     def test_in_bank_false_is_ignored(self):
         self.write_latest([recommendation("Negativity Bias", in_bank=False)])
         _pkg, meta = g.generate_package("2027-07-10")
@@ -1260,6 +1647,34 @@ class TestGenerateIntegration(GenerateSandbox):
         row["accepted"] = False
         self.write_latest([row])
         _pkg, meta = g.generate_package("2027-07-13")
+        self.assertFalse(meta["source"].startswith("research:"))
+
+    def test_string_false_accepted_row_is_ignored(self):
+        row = recommendation("Negativity Bias")
+        row["accepted"] = "false"
+        self.write_latest([row])
+        _pkg, meta = g.generate_package("2027-07-14")
+        self.assertFalse(meta["source"].startswith("research:"))
+
+    def test_missing_accepted_row_is_ignored(self):
+        row = recommendation("Negativity Bias")
+        row.pop("accepted")
+        self.write_latest([row])
+        _pkg, meta = g.generate_package("2027-07-14")
+        self.assertFalse(meta["source"].startswith("research:"))
+
+    def test_numeric_zero_accepted_row_is_ignored(self):
+        row = recommendation("Negativity Bias")
+        row["accepted"] = 0
+        self.write_latest([row])
+        _pkg, meta = g.generate_package("2027-07-14")
+        self.assertFalse(meta["source"].startswith("research:"))
+
+    def test_empty_string_accepted_row_is_ignored(self):
+        row = recommendation("Negativity Bias")
+        row["accepted"] = ""
+        self.write_latest([row])
+        _pkg, meta = g.generate_package("2027-07-14")
         self.assertFalse(meta["source"].startswith("research:"))
 
     def test_research_does_not_create_or_modify_latest_on_generate(self):

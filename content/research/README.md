@@ -108,19 +108,64 @@ touching code:
 |---|---|
 | `priority_keywords` | Strong psychology / habits / relationships signals |
 | `positive_keywords` | Supporting self-improvement and mental-health signals |
-| `exclude_keywords` | Hard exclusions for clearly unrelated gaming/celebrity formats |
+| `exclude_keywords` | Hard exclusions for clearly unrelated gaming/celebrity-name formats |
+| `contextual_exclude_keywords` | Words such as `gossip`, `celebrity` and `prank` that are allowed only with explicit psychology framing or a specific concept |
 | `negative_keywords` | Soft penalties for entertainment words (movie, sports, music) |
+| `broad_keywords` | Useful but non-specific words (`brain`, `memory`, `social`, `motivation`); never sufficient alone |
 | `min_relevance` | Acceptance threshold (default `25.0`/100) |
 | `negative_penalty` | Points removed per soft entertainment signal (default `15`) |
 | `priority_weight` / `positive_weight` | Points added per matched keyword |
 | `bank_bonus` / `explicit_bank_bonus` | Bonuses for genuine / manual bank matches |
 
-Hard exclusions reject the topic outright. Soft penalties still allow a genuine
-psychology angle such as "the psychology of movies". A bank match must share a
-specific subject token with the bank topic; a lone generic token like `effect`,
-`bias` or `rule` is never enough. Every row exposes `accepted`,
-`rejection_reason`, `niche_signals` and plain-English `reasons`, and rejected
-clusters are kept in `rejected_topics` for audit.
+### Acceptance rule
+
+A topic is accepted only when it carries **at least one genuinely specific**
+psychology concept or behaviour signal. Broad words are supporting context, not
+evidence: they never count as specific whether they appear in
+`priority_keywords` or `positive_keywords`. Two broad words alone (for example
+`Memory and Focus`, `Stress and Sleep` or `Brain and Memory`) are always
+rejected. Supporting context can strengthen a specific concept. A genuine BANK
+match can supply a specific bank concept (for example `Spotlight Effect`) or
+strengthen one; an explicit manual `bank_topic` can only strengthen, never
+replace, genuine psychology evidence.
+
+A lone broad word such as `brain`, `mental`, `dating`, `health`, `memory`,
+`social`, `motivation` or `relationship` is never sufficient. `broad_keywords`
+makes that list editable. Every row still exposes `accepted`,
+`rejection_reason`, `niche_signals` (including `broad`, `specific`,
+`contextual_excluded`, `secondary_excluded`, `secondary_contextual` and
+`manual_excluded`) and plain-English `reasons`.
+
+Hard exclusions reject a candidate outright when the excluded signal appears in
+its own title or extracted topic — including manual candidates. A genuine BANK
+match never overrides that check. `gossip`, `celebrity` and `prank` are
+contextual exclusions: clearly unrelated recaps are still rejected, while a
+narrowly framed subject such as `The Psychology of Gossip` or `Why We Gossip`
+can pass. Celebrity names remain unconditional hard exclusions.
+
+For ordinary researched clusters, an excluded word that appears only in another
+source title is tolerated when the representative title and the cluster carry
+enough genuine evidence; the exclusion is reported under
+`secondary_excluded` / `secondary_contextual`. Manually supplied candidate
+titles are checked individually, even when a different title becomes the
+representative, so a manual title cannot hide an exclusion behind the cluster.
+
+Topic labels preserve the original title wording, normalise unicode
+apostrophes and punctuation, drop bracketed asides and trailing upload
+boilerplate, and no longer truncate to the first four tokens (so `Don't` never
+becomes `Don t`). BANK matching evaluates the extracted label, the
+representative title and every source title in the cluster, using normalised
+plurals and possessives. Broad and generic tokens are filtered out of the
+overlap, so `Self`, `Social`, `Growth`, `Motivation`, `Attention`, `Memory` or
+`Sleep` cannot create a match on their own; exact bank phrases and strong
+multi-token concepts still score `1.0` / `>= 0.9`.
+
+### Legacy `niche_keywords`
+
+`niche_keywords` (the pre-`niche_rules` list) is still supported: it continues
+to drive the offline bank fallback. When a config defines no `niche_rules`
+block, those words are also promoted to priority signals so older configs keep
+influencing live relevance. Configs that define `niche_rules` are unchanged.
 
 ## Phase 1 integration gate
 
@@ -130,13 +175,25 @@ A recommendation may influence topic selection only when **all** are true:
 1. `schema_version == 1`,
 2. `generated_at` is within 3 days,
 3. the file is valid JSON with at least one topic,
-4. the row has `in_bank: true`, a matching `bank_topic` and is not marked
-   `accepted: false`,
+4. the row has `in_bank: true`, a matching `bank_topic` and `accepted: true`,
 5. the topic is not blocked by `content_map.json` / `state.json`.
 
 Otherwise Phase 1 selection runs exactly as before. `MF_RESEARCH=0` (or
 `false` / `off` / `no`) disables the integration entirely. Network, API or
 corrupt-data failures never stop generation.
+
+`accepted` fails closed: only the literal boolean `true` is usable. Boolean
+`false`, numeric `0`, an empty string, string spellings (`"false"`, `"0"`,
+`"off"`, `"no"`) and a missing `accepted` field are all treated as not
+accepted. `limits.max_recommendations` bounds `topics`,
+`recommendations` and the diagnostic `rejected_topics` list while preserving
+rank order and de-duplication. Recommendations are selected from the **full**
+ranked topic list before either list is capped, so a non-bank topic in the
+capped `topics` slice cannot hide an eligible bank recommendation. `generate.py`
+prefers the separately capped `recommendations` list when it is present and
+falls back to `topics` for older or hand-written reports.
+`stats.topics_total` and `stats.topics_rejected_total` record the pre-limit
+counts.
 
 ## Safety
 
