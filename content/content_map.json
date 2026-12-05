@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-04T07:11:55Z",
+  "updated_at": "2026-12-05T07:01:57Z",
   "channel": "Mindforge",
   "statuses": [
     "proven",
@@ -382,6 +382,23 @@
         "score": null
       },
       "last_generated": "2026-12-04"
+    },
+    "The Spotlight of Comparison": {
+      "status": "made",
+      "dates": [
+        "2026-12-05"
+      ],
+      "video_ids": [],
+      "hook_ids": [
+        "hk_legacy_05"
+      ],
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
+      "last_generated": "2026-12-05"
     }
   },
   "date_index": {
@@ -482,6 +499,11 @@
     "2026-12-04": {
       "topic": "Spotlight Effect",
       "hook_id": "hk_legacy_06",
+      "source": "phase1"
+    },
+    "2026-12-05": {
+      "topic": "The Spotlight of Comparison",
+      "hook_id": "hk_legacy_05",
       "source": "phase1"
     }
   }

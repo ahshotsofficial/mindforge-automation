@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-04T07:11:55Z",
+  "updated_at": "2026-12-05T07:01:57Z",
   "channel": "Mindforge",
   "niche": "psychology / human behavior explainers",
   "notes": [
@@ -103,9 +103,11 @@
         "self_compassion",
         "warning"
       ],
-      "used_count": 0,
-      "used_dates": [],
-      "last_used": null,
+      "used_count": 1,
+      "used_dates": [
+        "2026-12-05"
+      ],
+      "last_used": "2026-12-05",
       "performance": {
         "views": null,
         "median_ratio": null,
