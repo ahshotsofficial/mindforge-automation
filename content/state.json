@@ -1,30 +1,31 @@
 {
   "used_topics": [
-    "The Ben Franklin Effect",
-    "Self-Compassion Beats Self-Criticism",
-    "Emotional Granularity",
-    "Temptation Bundling",
-    "Loss Aversion",
     "Anxiety's Useful Secret",
-    "The Midpoint Motivation Spike",
-    "Spotlight Effect",
     "Gratitude's Mechanics",
-    "The Effort Heuristic",
-    "Anchoring",
-    "The IKEA Effect",
-    "The Zeigarnik Effect",
-    "Fundamental Attribution Error",
-    "Dopamine Detox",
-    "Decision Fatigue",
-    "Flow State",
-    "Time Affluence",
     "Egocentric Bias",
-    "The Takeaway Effect",
+    "The Paradox of Choice",
+    "Temptation Bundling",
     "Hedonic Adaptation",
     "The Spotlight of Comparison",
+    "The Zeigarnik Effect",
+    "Loss Aversion",
+    "The Effort Heuristic",
+    "Dopamine Detox",
+    "Time Affluence",
+    "Emotional Granularity",
     "Revenge Bedtime Procrastination",
-    "The Paradox of Choice",
-    "The Two-Minute Rule"
+    "Fundamental Attribution Error",
+    "Ego Depletion Myth",
+    "The Ben Franklin Effect",
+    "The Midpoint Motivation Spike",
+    "Decision Fatigue",
+    "Flow State",
+    "The Two-Minute Rule",
+    "Anchoring",
+    "The IKEA Effect",
+    "The Takeaway Effect",
+    "Spotlight Effect",
+    "Self-Compassion Beats Self-Criticism"
   ],
   "history": [
     "2026-11-11",
@@ -51,7 +52,8 @@
     "2026-12-02",
     "2026-12-03",
     "2026-12-04",
-    "2026-12-05"
+    "2026-12-05",
+    "2026-12-06"
   ],
   "topics_by_date": {
     "2026-11-11": "Hedonic Adaptation",
@@ -78,6 +80,7 @@
     "2026-12-02": "Temptation Bundling",
     "2026-12-03": "The Takeaway Effect",
     "2026-12-04": "Spotlight Effect",
-    "2026-12-05": "The Spotlight of Comparison"
+    "2026-12-05": "The Spotlight of Comparison",
+    "2026-12-06": "Ego Depletion Myth"
   }
 }
