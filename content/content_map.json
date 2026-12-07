@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-06T07:01:54Z",
+  "updated_at": "2026-12-07T07:29:30Z",
   "channel": "Mindforge",
   "statuses": [
     "proven",
@@ -416,6 +416,23 @@
         "score": null
       },
       "last_generated": "2026-12-06"
+    },
+    "The Emotional Contagion of Loneliness": {
+      "status": "made",
+      "dates": [
+        "2026-12-07"
+      ],
+      "video_ids": [],
+      "hook_ids": [
+        "hk_contrarian_09"
+      ],
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
+      "last_generated": "2026-12-07"
     }
   },
   "date_index": {
@@ -526,6 +543,11 @@
     "2026-12-06": {
       "topic": "Ego Depletion Myth",
       "hook_id": "hk_legacy_07",
+      "source": "phase1"
+    },
+    "2026-12-07": {
+      "topic": "The Emotional Contagion of Loneliness",
+      "hook_id": "hk_contrarian_09",
       "source": "phase1"
     }
   }

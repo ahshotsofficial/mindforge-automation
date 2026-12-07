@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-06T07:01:54Z",
+  "updated_at": "2026-12-07T07:29:30Z",
   "channel": "Mindforge",
   "niche": "psychology / human behavior explainers",
   "notes": [
@@ -185,9 +185,11 @@
         "misconception",
         "self"
       ],
-      "used_count": 0,
-      "used_dates": [],
-      "last_used": null,
+      "used_count": 1,
+      "used_dates": [
+        "2026-12-07"
+      ],
+      "last_used": "2026-12-07",
       "performance": {
         "views": null,
         "median_ratio": null,
