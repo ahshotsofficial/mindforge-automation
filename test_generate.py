@@ -10,6 +10,7 @@ Production state is never read for writes and never modified.
 """
 
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -30,7 +31,7 @@ PROMPTS = ROOT / "prompts"
 EXPECTED_PKG_KEYS = {
     "date", "channel", "format", "topic", "truth", "mechanism", "titles",
     "title", "hook", "description", "tags", "hashtags", "scenes",
-    "capcut_notes", "narration",
+    "capcut_notes", "narration", "duration_seconds", "timing",
 }
 
 PROMPT_FILES = [
@@ -101,7 +102,9 @@ class TestBackwardCompatibility(TempContentDir):
     def test_package_schema_matches_legacy_package(self):
         pkg = g.build_package("2027-02-01")
         self.assertEqual(set(pkg), EXPECTED_PKG_KEYS)
-        self.assertEqual(set(pkg), set(self.read_json(LEGACY_PKG)))
+        # The legacy package predates the adaptive metadata fields. Every
+        # legacy key must still be present, so old consumers keep working.
+        self.assertTrue(set(self.read_json(LEGACY_PKG)) <= set(pkg))
         self.assertEqual(len(pkg["scenes"]), 5)
         self.assertEqual(len(pkg["titles"]), 3)
         self.assertIsInstance(pkg["narration"], list)
@@ -286,6 +289,214 @@ class TestPromptFiles(unittest.TestCase):
     def test_fill_prompt_replaces_known_and_clears_unknown(self):
         out = g.fill_prompt("A {{one}} B {{missing}}", one="x")
         self.assertEqual(out, "A x B ")
+
+
+class TestClaimsGate(unittest.TestCase):
+    def test_every_bank_topic_is_audited(self):
+        self.assertEqual(g.audit_bank(), [])
+        self.assertEqual(len(g.CLAIM_AUDIT), len(g.BANK))
+        for entry in g.BANK:
+            self.assertIn(entry["topic"], g.CLAIM_AUDIT)
+            self.assertTrue(entry["evidence"].strip(), entry["topic"])
+
+    def test_known_fabrications_are_gone_from_the_bank(self):
+        blob = json.dumps(g.BANK, ensure_ascii=False)
+        for banned in ("57 choices", "56 others", "57 tabs",
+                       "2017 meta-analysis", "Amit Kabeli", "sushi diners",
+                       "40% better recall", "doubled adherence",
+                       "15 cigarettes", "82%"):
+            self.assertNotIn(banned, blob, banned)
+
+    def test_required_corrections_are_present(self):
+        by_topic = {entry["topic"]: entry for entry in g.BANK}
+        paradox = by_topic["The Paradox of Choice"]
+        self.assertNotIn("57", json.dumps(paradox))
+        self.assertIn("jam", paradox["evidence"].lower())
+        autonomy = by_topic["The Fundamental Need for Autonomy"]
+        self.assertIn("1999 meta-analysis", autonomy["evidence"])
+        self.assertNotIn("2017", autonomy["evidence"])
+        midpoint = by_topic["The Midpoint Motivation Spike"]
+        self.assertNotIn("sushi", json.dumps(midpoint).lower())
+        sleep = by_topic["Sleep & Memory Consolidation"]
+        self.assertNotIn("2021", sleep["evidence"])
+        self.assertNotIn("40%", sleep["evidence"])
+
+    def test_anchoring_statistic_matches_tversky_and_kahneman(self):
+        entry = next(e for e in g.BANK if e["topic"] == "Anchoring")
+        self.assertIn("10 or 65", entry["evidence"])
+        self.assertIn("25%", entry["evidence"])
+        self.assertIn("45%", entry["evidence"])
+        self.assertNotIn("roughly 10 countries", entry["evidence"])
+
+    def test_egocentric_bias_citation_is_1979_jpsp(self):
+        entry = next(e for e in g.BANK if e["topic"] == "Egocentric Bias")
+        self.assertIn("Ross & Sicoly (1979)", entry["evidence"])
+        self.assertIn("Journal of Personality and Social Psychology",
+                      entry["evidence"])
+        self.assertNotIn("1978", entry["evidence"])
+        self.assertNotIn("well over 100%", entry["evidence"])
+
+    def test_contrast_effect_citation_and_experiment_are_corrected(self):
+        entry = next(e for e in g.BANK if e["topic"] == "The Contrast Effect")
+        evidence = entry["evidence"]
+        self.assertIn("1987", evidence)
+        self.assertIn("listing price", evidence.lower())
+        self.assertIn("experts and amateurs", evidence.lower())
+        self.assertNotIn("1986", evidence)
+        self.assertNotIn("descending price order", evidence.lower())
+        # The cited study is an anchoring result, so the topic is qualified.
+        self.assertEqual(g.CLAIM_AUDIT["The Contrast Effect"][0],
+                         g.CLAIM_STATUS_QUALIFIED)
+
+    def test_audit_statuses_use_the_explicit_taxonomy(self):
+        for topic, audit in g.CLAIM_AUDIT.items():
+            self.assertIn(audit[0], g.CLAIM_STATUSES, topic)
+            self.assertTrue(audit[1].strip(), topic)
+        self.assertIn(g.CLAIM_STATUS_NEEDS_HUMAN, g.CLAIM_STATUSES)
+        self.assertNotIn(g.CLAIM_STATUS_NEEDS_HUMAN,
+                         {audit[0] for audit in g.CLAIM_AUDIT.values()})
+
+    def test_82_percent_gym_regex_now_matches(self):
+        pattern = next(pattern for pattern, label in g.BANNED_CLAIM_PATTERNS
+                       if "82" in pattern)
+        self.assertTrue(re.search(pattern, "82% of gym members quit",
+                                  re.I))
+        self.assertTrue(re.search(pattern, "82 percent of gym visits",
+                                  re.I))
+        pkg = g.build_package("2027-08-10")
+        broken = json.loads(json.dumps(pkg))
+        broken["topic"] = "The Fresh Start Effect"
+        broken["description"] = "82% of gym visits happen in January."
+        with self.assertRaises(g.ClaimValidationError) as ctx:
+            g.validate_claims(broken)
+        self.assertIn("unsupported fresh-start figure", str(ctx.exception))
+
+    def test_missing_and_empty_topics_are_rejected(self):
+        pkg = g.build_package("2027-08-11")
+        for topic in (None, "", "   "):
+            broken = json.loads(json.dumps(pkg))
+            broken["topic"] = topic
+            with self.assertRaises(g.ClaimValidationError, msg=repr(topic)):
+                g.validate_claims(broken)
+
+    def test_novel_statistic_is_needs_human_verification_not_verified(self):
+        pkg = g.build_package("2027-08-12")
+        broken = json.loads(json.dumps(pkg))
+        broken["topic"] = "Anchoring"
+        broken["description"] = ("A 2019 Harvard study found that 73% of "
+                                 "people anchor.")
+        with self.assertRaises(g.ClaimValidationError) as ctx:
+            g.validate_claims(broken)
+        self.assertIn("needs_human_verification", str(ctx.exception))
+        classified = g.classify_claims(broken)
+        self.assertEqual(classified["status"],
+                         g.CLAIM_STATUS_NEEDS_HUMAN)
+        self.assertNotEqual(classified["status"],
+                            g.CLAIM_STATUS_VERIFIED)
+        kinds = {item["kind"] for item in classified["novel_claims"]}
+        self.assertIn("precise_statistic", kinds)
+        self.assertIn("study_year", kinds)
+
+    def test_fabricated_study_attribution_is_rejected(self):
+        pkg = g.build_package("2027-08-13")
+        for text in (
+            "Smith et al. (2019) found a 64% effect.",
+            # Attribution-only fabrication, with no statistic to catch it.
+            "Smith et al. (2019) found the effect.",
+            "A 2019 study by Jones found the effect.",
+        ):
+            broken = json.loads(json.dumps(pkg))
+            broken["topic"] = "Anchoring"
+            broken["description"] = text
+            with self.assertRaises(g.ClaimValidationError, msg=text) as ctx:
+                g.validate_claims(broken)
+            message = str(ctx.exception)
+            self.assertIn("needs_human_verification", message)
+            self.assertTrue("study_attribution" in message
+                            or "study_year" in message, message)
+
+    def test_audited_rewrite_still_passes(self):
+        entry = next(e for e in g.BANK if e["topic"] == "Anchoring")
+        rewritten = {
+            "topic": "Anchoring",
+            "title": "Anchoring",
+            "truth": entry["truth"],
+            "mechanism": entry["mechanism"],
+            "description": ("Tversky and Kahneman (1974) found median "
+                            "estimates near 25% and 45%."),
+            "narration": [],
+            "scenes": [{"overlay": ""}],
+        }
+        result = g.validate_claims(rewritten)
+        self.assertEqual(result["status"], g.CLAIM_STATUS_VERIFIED)
+        self.assertEqual(result["novel_claims"], [])
+
+    def test_every_bank_entry_is_self_consistent_under_classifier(self):
+        for entry in g.BANK:
+            pkg = {
+                "topic": entry["topic"],
+                "truth": entry["truth"],
+                "mechanism": entry["mechanism"],
+                "description": entry["evidence"],
+                "narration": [],
+                "scenes": [{"overlay": entry["evidence"]}],
+            }
+            classified = g.classify_claims(pkg)
+            self.assertEqual(classified["novel_claims"], [],
+                             entry["topic"])
+            self.assertEqual(classified["status"],
+                             g.CLAIM_AUDIT[entry["topic"]][0],
+                             entry["topic"])
+
+    def test_gate_blocks_banned_package_text(self):
+        pkg = g.build_package("2027-08-01")
+        for bad in ("With 57 choices...", "A large 2017 meta-analysis found...",
+                    "Amit Kabeli & Amar found...", "99% of people agree."):
+            broken = json.loads(json.dumps(pkg))
+            broken["description"] = bad
+            with self.assertRaises(g.ClaimValidationError, msg=bad):
+                g.validate_claims(broken)
+
+    def test_gate_requires_audited_topic(self):
+        pkg = g.build_package("2027-08-02")
+        pkg["topic"] = "Underwater Basket Weaving"
+        with self.assertRaises(g.ClaimValidationError):
+            g.validate_claims(pkg)
+
+    def test_built_package_passes_gate(self):
+        pkg = g.build_package("2027-08-03")
+        result = g.validate_claims(pkg)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["topic"], pkg["topic"])
+        self.assertIn(result["status"], g.CLAIM_STATUSES)
+        self.assertEqual(result["novel_claims"], [])
+        self.assertEqual(result["requires_human_verification"], [])
+
+    def test_package_metadata_is_neutral_and_adaptive_ready(self):
+        pkg = g.build_package("2027-08-15")
+        self.assertEqual(pkg["duration_seconds"], 60.0)
+        self.assertEqual(pkg["timing"]["mode"], "fixed")
+        self.assertEqual(pkg["timing"]["source"], "generated")
+        self.assertEqual(pkg["timing"]["total_seconds"], 60.0)
+        self.assertEqual(pkg["timing"]["windows"][0], [0.0, 3.0])
+        self.assertEqual(pkg["timing"]["windows"][-1], [48.0, 60.0])
+        self.assertNotIn("60 second", pkg["description"].lower())
+        self.assertNotIn("60-second", pkg["title"].lower())
+        self.assertNotIn("60s", pkg["format"].lower())
+        for scene, (start, end) in zip(pkg["scenes"],
+                                       pkg["timing"]["windows"]):
+            self.assertIn(":", scene["time"])
+            self.assertTrue(scene["duration"].endswith("s"))
+            self.assertTrue(scene["visual"])
+            self.assertTrue(scene["overlay"])
+
+    def test_hook_bank_has_no_fake_statistic(self):
+        bank = json.loads(HOOK_BANK.read_text(encoding="utf-8"))
+        texts = " ".join(hook["text"] for hook in bank["hooks"])
+        self.assertNotIn("99%", texts)
+        self.assertNotIn("40 years", texts)
+        self.assertTrue(any("Most people get this completely backwards" in h["text"]
+                            for h in bank["hooks"]))
 
 
 if __name__ == "__main__":

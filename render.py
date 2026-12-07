@@ -26,6 +26,7 @@ import re
 import shutil
 import subprocess
 import sys
+import wave
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -290,7 +291,7 @@ def scene_window(t, edges=None):
     if edges is None:
         edges = SCENE_EDGES
     for s, e in edges:
-        if s <= t < e or (e == MAX_SECONDS and t >= s):
+        if s <= t < e or (e == TRACK_SECONDS and t >= s):
             return s, e, t - s
     return edges[-1][0], edges[-1][1], t - edges[-1][0]
 
@@ -576,6 +577,7 @@ def scene_payoff(d, pkg, lt, dur, t, img=None, accents=None):
 
 SCENE_FUNCS = [scene_hook, scene_setup, scene_mechanism, scene_proof, scene_payoff]
 SCENE_EDGES = []  # set by render_video(); used only as a fallback default
+TRACK_SECONDS = MAX_SECONDS  # final video length (adaptive narration may be shorter)
 
 # ---------------------------------------------------------------------------
 # Frame rendering
@@ -584,12 +586,12 @@ def parse_scenes(pkg):
     """Read 'time': '0:15 - 0:32' entries -> [(start, end), ...] in seconds."""
     edges = []
     for sc in pkg["scenes"]:
-        m = re.findall(r"(\d+):(\d+)", sc["time"])
+        m = re.findall(r"(\d+):(\d+(?:\.\d+)?)", sc["time"])
         if len(m) != 2:
             raise ValueError(f"Unparseable scene time: {sc['time']!r}")
-        start = int(m[0][0]) * 60 + int(m[0][1])
-        end = int(m[1][0]) * 60 + int(m[1][1])
-        edges.append((float(start), float(end)))
+        start = int(m[0][0]) * 60 + float(m[0][1])
+        end = int(m[1][0]) * 60 + float(m[1][1])
+        edges.append((start, end))
     edges.sort()
     if edges[0][0] != 0:
         edges.insert(0, (0.0, edges[0][1]))
@@ -624,7 +626,7 @@ def render_frame(pkg, edges, scene_texts, t, size=(W, H), layouts=None):
         draw_text_block(d, lines, font, lh, W // 2, int(H * 0.16))
 
     # progress bar (cyan -> magenta gradient + thin glow line)
-    prog = min(1.0, t / MAX_SECONDS)
+    prog = min(1.0, t / (TRACK_SECONDS or MAX_SECONDS))
     bx0, by0 = int(W * 0.08), H - 30
     bx1 = bx0 + int(int(W * 0.84) * prog)
     if bx1 > bx0:
@@ -654,10 +656,119 @@ def resolve_ffmpeg():
         )
 
 
-def render_video(pkg, out_path, width=W, height=H, fps=FPS, max_t=None, preset="medium", crf="20", audio_path=None):
-    global SCENE_EDGES
+def probe_audio_duration(path):
+    """Return the duration of a WAV/MP3/M4A in seconds, or None."""
+    try:
+        with wave.open(str(path), "rb") as w:
+            return w.getnframes() / float(w.getframerate())
+    except Exception:
+        pass
+    try:
+        probe = subprocess.run([resolve_ffmpeg(), "-hide_banner", "-i",
+                                str(path)], capture_output=True, text=True,
+                               timeout=60)
+        match = re.search(r"Duration:\s*(\d+):(\d+):(\d+\.?\d*)",
+                          probe.stderr)
+        if match:
+            return (int(match.group(1)) * 3600 + int(match.group(2)) * 60
+                    + float(match.group(3)))
+    except Exception:
+        return None
+    return None
+
+
+def _load_timing(timing):
+    if isinstance(timing, dict):
+        return timing
+    if timing:
+        try:
+            return json.loads(Path(timing).read_text(encoding="utf-8"))
+        except Exception:
+            return None
+    return None
+
+
+def _timing_windows(timing):
+    windows = []
+    for item in (timing or {}).get("windows") or []:
+        try:
+            start, end = float(item[0]), float(item[1])
+        except (TypeError, ValueError, IndexError):
+            return []
+        windows.append((start, end))
+    return windows
+
+
+def _timing_matches(a, b, tolerance=0.05):
+    """True when two timing records describe the same scene edges."""
+    if not a or not b:
+        return True
+    wa, wb = _timing_windows(a), _timing_windows(b)
+    if len(wa) != len(wb):
+        return False
+    for (a0, a1), (b0, b1) in zip(wa, wb):
+        if abs(a0 - b0) > tolerance or abs(a1 - b1) > tolerance:
+            return False
+    ta, tb = a.get("total_seconds"), b.get("total_seconds")
+    if ta is not None and tb is not None:
+        if abs(float(ta) - float(tb)) > tolerance:
+            return False
+    return True
+
+
+def render_video(pkg, out_path, width=W, height=H, fps=FPS, max_t=None,
+                 preset="medium", crf="20", audio_path=None, timing=None):
+    global SCENE_EDGES, TRACK_SECONDS
     edges = parse_scenes(pkg)
+    total_default = MAX_SECONDS
+
+    pkg_timing = _load_timing(pkg.get("timing")) if pkg.get("timing") else None
+    explicit_timing = _load_timing(timing) if timing else None
+    sibling_timing = None
+    if audio_path:
+        # narrator.py writes timing.json next to narration.wav. Picking it up
+        # automatically keeps the existing workflow (no new render flag).
+        sibling = Path(audio_path).parent / "timing.json"
+        if sibling.exists():
+            sibling_timing = _load_timing(sibling)
+
+    # The package and its sibling timing.json must tell the same story. A stale
+    # package is a real bug: fail loudly instead of rendering a contradiction.
+    if pkg_timing and sibling_timing and not _timing_matches(pkg_timing,
+                                                             sibling_timing):
+        raise ValueError(
+            "package timing contradicts sibling timing.json "
+            "(package %.3fs vs timing.json %.3fs); regenerate the package "
+            "or pass an explicit --timing file"
+            % (float(pkg_timing.get("total_seconds") or 0.0),
+               float(sibling_timing.get("total_seconds") or 0.0)))
+    if pkg_timing and pkg.get("duration_seconds") is not None:
+        pkg_total = float(pkg["duration_seconds"])
+        timing_total = float(pkg_timing.get("total_seconds") or pkg_total)
+        if abs(pkg_total - timing_total) > 0.05:
+            raise ValueError(
+                "package duration_seconds (%.3fs) contradicts package timing "
+                "(%.3fs)" % (pkg_total, timing_total))
+
+    timing = explicit_timing or pkg_timing or sibling_timing
+    if timing:
+        windows = _timing_windows(timing)
+        if len(windows) == len(pkg["scenes"]):
+            edges = sorted(windows)
+            total_default = float(timing.get("total_seconds")
+                                  or windows[-1][1])
+        else:
+            timing = None
+    if not timing and audio_path:
+        audio_duration = probe_audio_duration(audio_path)
+        if audio_duration and audio_duration > 0.1:
+            total_default = min(MAX_SECONDS, audio_duration)
+            if abs(total_default - MAX_SECONDS) > 0.05:
+                scale = total_default / MAX_SECONDS
+                edges = [(start * scale, end * scale) for start, end in edges]
+    total_default = min(MAX_SECONDS, max(0.1, total_default))
     SCENE_EDGES = edges
+    TRACK_SECONDS = total_default
     scene_texts = [sc.get("overlay", "") for sc in pkg["scenes"]]
     # Precompute per-scene text layouts once (huge speedup: no per-frame
     # font-size search or word wrapping).
@@ -666,7 +777,7 @@ def render_video(pkg, out_path, width=W, height=H, fps=FPS, max_t=None, preset="
         fit_text(probe, txt, int(W * 0.86), int(H * 0.26), max_size=66) if txt else None
         for txt in scene_texts
     ]
-    total = min(max_t if max_t is not None else MAX_SECONDS, MAX_SECONDS)
+    total = min(max_t if max_t is not None else total_default, total_default)
     frames = int(total * fps)
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -740,6 +851,12 @@ def main(argv):
                 print(f"[error] narration audio not found: {p}", file=sys.stderr)
                 return 1
             audio["audio_path"] = p
+        elif a.startswith("--timing="):
+            p = Path(a.split("=", 1)[1])
+            if not p.exists():
+                print(f"[error] timing file not found: {p}", file=sys.stderr)
+                return 1
+            audio["timing"] = p
     if preview:
         out = ROOT / "output" / f"preview_{json_path.stem}.mp4"
         render_video(pkg, out, width=270, height=480, fps=10, max_t=6.0,

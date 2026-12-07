@@ -245,6 +245,25 @@ NICHE_PRIORITY_KEYWORDS = [
     "self improvement", "mental health", "nervous system", "dysregulation",
     "touch starved", "self worth", "intimacy", "healing", "psychopathy",
     "psychopath", "psychiatry", "psychiatric", "maslow", "small talk",
+    # Strong individual concepts. These are specific enough to pass on their
+    # own; they do not need a second, unrelated signal.
+    "gaslighting", "gaslight", "gaslit",
+    "narcissist", "narcissistic", "narcissistic abuse",
+    "narcissistic relationship", "narcissistic parent",
+    "love bombing", "love bomb", "love bombed",
+    "borderline", "borderline personality",
+    "borderline personality disorder", "bpd",
+    "codependency", "codependent", "codependence", "enabler",
+    "emotional maturity", "emotionally mature", "emotionally immature",
+    "emotional abuse", "emotionally abusive", "toxic relationship",
+    "trauma bond", "trauma bonding", "attachment style",
+    "attachment theory", "avoidant attachment", "anxious attachment",
+    "inner child", "self sabotage", "self sabotaging",
+    "people pleasing", "people pleaser", "over friendly",
+    "betrayed", "betrayal trauma", "nervous breakdown",
+    "make friends", "making friends",
+    "know yourself", "self knowledge", "self awareness",
+    "parenting style", "child development",
 ]
 
 NICHE_POSITIVE_KEYWORDS = [
@@ -275,7 +294,7 @@ NICHE_EXCLUDE_KEYWORDS = [
     "roblox", "valorant", "esports", "gameplay", "twitch", "streamer",
     "playstation", "xbox", "nintendo", "steam deck", "video game",
     "video games", "call of duty", "league of legends", "elden ring",
-    "world of warcraft", "destiny 2",
+    "world of warcraft", "destiny 2", "among us",
     "kardashian", "taylor swift", "beyonce", "drake", "paparazzi",
     "red carpet", "reality show", "love island", "reaction video",
     "vlog", "unboxing",
@@ -309,12 +328,128 @@ NICHE_BROAD_KEYWORDS = [
     "sleep", "rest", "recovery", "calm", "trust", "connection", "identity",
     "personality", "happiness", "wellbeing", "communication", "boundary",
     "boundaries", "life", "people", "human", "psychology", "psychological",
+    "positive", "negative", "thought", "thoughts", "worth",
 ]
 
 GENERIC_BANK_TOKENS = {
     "effect", "rule", "bias", "theory", "principle", "state", "trap",
     "loop", "spiral", "need", "paradox", "illusion", "error", "fallacy",
     "phenomenon",
+}
+
+# Tokens that are common enough to appear in unrelated titles. A BANK concept
+# whose only surviving distinctive token is one of these must not be matched by
+# that token alone: "choice" in a dating title is not "The Paradox of Choice".
+# Exact phrase matches still pass because they are handled before token overlap.
+AMBIGUOUS_BANK_TOKENS = {
+    "choice", "choices", "spotlight", "comparison", "growth", "progress",
+    "control", "power", "labeling", "labelling", "rule", "fresh", "start",
+    "affluence", "transparency", "residue", "stacking", "bundling",
+    "breathing", "spike", "secret", "mechanics", "myth", "state", "effect",
+    "ikea", "flow", "takeaway", "effort", "time", "anchor", "contagion",
+}
+
+# Curated aliases let a natural phrasing reach the right BANK concept without
+# weakening the single-token ambiguity guard above. Each alias is matched as a
+# contiguous run of stemmed tokens, so "anchor effect" maps to Anchoring while
+# a bare "anchor" (a boat anchor, a news anchor) still does not.
+BANK_TOPIC_ALIASES = {
+    "Anchoring": ("anchor effect", "anchoring effect"),
+    "Platonic Cueing / Power Posing": ("power posing", "platonic cueing"),
+    "Emotional Labeling (Affect Labeling)": (
+        "emotional labeling", "affect labeling"),
+    "Self-Compassion Beats Self-Criticism": (
+        "self compassion", "self criticism"),
+    "The Fundamental Need for Autonomy": ("need for autonomy",),
+    "The Two-Minute Rule": ("two minute rule",),
+    "The Peak-End Rule": ("peak end rule",),
+    "The Dunning-Kruger Effect": ("dunning kruger",),
+    "The Mere Exposure Effect": ("mere exposure",),
+}
+
+# Words such as "breakdown", "romance", "parenting" and "teachable" are real
+# psychology subjects only in context. They are deliberately NOT standalone
+# priority keywords: each one needs a psychology/relationship cue and is blocked
+# by a clearly unrelated cue (an engine breakdown, a romance scam, a puppy).
+CONTEXTUAL_SIGNAL_RULES = {
+    "breakdown": {
+        "require_any": (
+            "emotional", "mental", "nervous", "psychological", "stress",
+            "burnout", "depression", "anxiety", "grief", "importance",
+            "why", "how",
+        ),
+        "block_any": (
+            "engine", "market", "server", "car", "vehicle", "budget",
+            "machine", "system", "network", "stock", "price", "flight",
+        ),
+    },
+    "romance": {
+        "require_any": (
+            "relationship", "relationships", "love", "dating", "intimacy",
+            "attachment", "feel", "feels", "dead", "why", "how",
+            "psychology", "partner", "marriage", "romantic",
+        ),
+        "block_any": (
+            "scam", "fraud", "police", "recipe", "recipes", "novel", "book",
+            "movie", "film", "review", "album", "song",
+        ),
+    },
+    "romantic": {
+        "require_any": (
+            "relationship", "relationships", "love", "dating", "intimacy",
+            "attachment", "feel", "feels", "dead", "why", "how",
+            "psychology", "partner", "marriage",
+        ),
+        "block_any": (
+            "scam", "fraud", "police", "recipe", "recipes", "novel", "book",
+            "movie", "film", "review", "album", "song", "dinner",
+        ),
+    },
+    "parenting": {
+        "require_any": (
+            "style", "styles", "child", "children", "kid", "kids", "parent",
+            "parents", "psychology", "development", "attachment", "discipline",
+            "why", "how",
+        ),
+        "block_any": (
+            "puppy", "dog", "dogs", "cat", "cats", "pet", "pets", "kitten",
+            "plant", "plants",
+        ),
+    },
+    "teachable": {
+        "require_any": (
+            "moment", "moments", "children", "kids", "parents", "learning",
+            "teach", "lesson", "lessons",
+        ),
+        "block_any": (
+            "machine", "tutorial", "course", "courses", "sell", "platform",
+            "tool", "software", "app", "teachably",
+        ),
+    },
+}
+
+# Negation / opposite-meaning cues. A candidate that explicitly contradicts or
+# negates a concept ("why we don't have much choice") must not be mapped to the
+# BANK by a single shared token. Exact phrase matches are unaffected.
+NEGATION_CUES = (
+    r"\bnot\b", r"\bno\b", r"\bnever\b", r"\bwithout\b", r"\black\b",
+    r"\bless\b", r"\bdon'?t\b", r"\bdoesn'?t\b", r"\bisn'?t\b",
+    r"\baren'?t\b", r"\bdidn'?t\b", r"\bmyth\b", r"\bwrong\b",
+    r"\bstop\b", r"\bavoid\b", r"\bdebunk", r"\banti\b", r"\bopposite\b",
+)
+
+# Curated opposite-thesis patterns for concepts where a shared keyword is
+# routinely used to argue the reverse. These are deliberately narrow.
+OPPOSITE_BANK_PATTERNS = {
+    "The Paradox of Choice": (
+        r"\b(?:don'?t|do not|doesn'?t|does not)\s+have\s+(?:much|many|"
+        r"enough|a lot of)\s+choice",
+        r"\b(?:less|fewer|lack of|no)\s+choice",
+    ),
+    "Decision Fatigue": (
+        r"\bmore\s+decisions?\s+(?:make|makes|made)\s+(?:you\s+)?"
+        r"(?:better|sharper|faster)",
+    ),
 }
 
 # Narrow psychology framing used to allow a contextual exclusion word (for
@@ -1410,6 +1545,42 @@ def _normalised_phrase(text):
     return " ".join(_stem_token(token) for token in topic_tokens(text))
 
 
+def _stemmed_tokens(text):
+    """Ordered stemmed tokens, used for contiguous natural-phrase matching."""
+    return [_stem_token(token) for token in topic_tokens(text)]
+
+
+def _contains_run(haystack, needle):
+    """True when ``needle`` appears as a contiguous run inside ``haystack``."""
+    if not needle or len(needle) > len(haystack):
+        return False
+    size = len(needle)
+    return any(haystack[i:i + size] == needle
+               for i in range(len(haystack) - size + 1))
+
+
+def _contextual_signal_hits(text):
+    """Return context-qualified psychology terms found in ``text``.
+
+    These terms are intentionally absent from the standalone priority list.
+    A hit requires a psychology/relationship cue and is cancelled by an
+    unrelated cue, so "emotional breakdown" passes while "engine breakdown"
+    does not.
+    """
+    blob = _clean_title(text).lower()
+    hits = []
+    for term, rule in CONTEXTUAL_SIGNAL_RULES.items():
+        if not _keyword_present(blob, term):
+            continue
+        if any(_keyword_present(blob, word)
+               for word in rule.get("block_any") or ()):
+            continue
+        if any(_keyword_present(blob, word)
+               for word in rule.get("require_any") or ()):
+            hits.append(term)
+    return sorted(hits)
+
+
 def _broad_token_set(broad_keywords):
     """Flatten configurable broad phrases into stemmed matching tokens."""
     tokens = set()
@@ -1425,6 +1596,22 @@ def _psychology_framing(text):
     return any(re.search(pattern, blob) for pattern in PSYCHOLOGY_FRAMING_PATTERNS)
 
 
+def _has_negation(text):
+    """True when a candidate explicitly negates or reverses a claim."""
+    blob = _clean_title(text).lower()
+    return any(re.search(pattern, blob) for pattern in NEGATION_CUES)
+
+
+def _opposite_thesis(bank_topic, texts):
+    """True when a candidate argues the known opposite of a BANK concept."""
+    patterns = OPPOSITE_BANK_PATTERNS.get(bank_topic) or ()
+    if not patterns:
+        return False
+    blobs = [_clean_title(text).lower() for text in texts]
+    return any(re.search(pattern, blob)
+               for pattern in patterns for blob in blobs)
+
+
 def _match_bank_topic(topic, bank_topics, extra_texts=None,
                       broad_keywords=None):
     """Return (bank_topic, score) when the candidate genuinely maps to BANK.
@@ -1432,9 +1619,16 @@ def _match_bank_topic(topic, bank_topics, extra_texts=None,
     The extracted topic, the representative source title and every other source
     title in the cluster are evaluated as independent texts, so a genuine BANK
     subject is not missed merely because it appears later in a long title.
-    Broad (`brain`, `memory`, `social`, ...) and generic (`effect`, `bias`, ...)
-    tokens cannot create a match on their own. Exact bank phrases and strong
-    multi-token matches are still preserved.
+
+    Safeguards against semantic false positives:
+    - broad (`brain`, `memory`, `social`, ...) and generic (`effect`, `bias`,
+      ...) tokens cannot create a match on their own;
+    - a single shared token only matches when the BANK concept is named by that
+      one distinctive token (not an ambiguous word such as ``choice``);
+    - a multi-word BANK concept cannot be reached by one of its words alone;
+    - negated or explicitly opposite theses are not mapped by token overlap.
+
+    Exact BANK phrases and strong multi-token matches are still preserved.
     """
     texts = [str(topic or "")]
     for extra in extra_texts or []:
@@ -1442,19 +1636,23 @@ def _match_bank_topic(topic, bank_topics, extra_texts=None,
             texts.extend(str(item or "") for item in extra)
         else:
             texts.append(str(extra or ""))
-    token_sets = [set(_stem_token(token) for token in topic_tokens(text))
-                  for text in texts]
-    token_sets = [tokens for tokens in token_sets if tokens]
+    candidate_pairs = []
+    for text in texts:
+        sequence = _stemmed_tokens(text)
+        tokens = set(sequence)
+        if tokens:
+            candidate_pairs.append((tokens, text, sequence))
     phrases = {_normalised_phrase(text) for text in texts
                if _normalised_phrase(text)}
-    if not token_sets:
+    if not candidate_pairs:
         return None, 0.0
 
     broad_tokens = _broad_token_set(
         NICHE_BROAD_KEYWORDS if broad_keywords is None else broad_keywords)
     best, best_score = None, 0.0
     for bank_topic in bank_topics or []:
-        bank_tokens = set(_stem_token(token) for token in topic_tokens(bank_topic))
+        bank_sequence = _stemmed_tokens(bank_topic)
+        bank_tokens = set(bank_sequence)
         if not bank_tokens:
             continue
         bank_phrase = _normalised_phrase(bank_topic)
@@ -1462,10 +1660,48 @@ def _match_bank_topic(topic, bank_topics, extra_texts=None,
             # Preserve exact genuine bank concepts even when the phrase contains
             # a broad word, for example "Sleep & Memory Consolidation".
             return bank_topic, 1.0
-        bank_specific = (bank_tokens - broad_tokens) - GENERIC_BANK_TOKENS
-        if not bank_specific:
+        if _opposite_thesis(bank_topic, texts):
             continue
-        for candidate_tokens in token_sets:
+        aliases = BANK_TOPIC_ALIASES.get(bank_topic) or ()
+        bank_specific = (bank_tokens - broad_tokens) - GENERIC_BANK_TOKENS
+        # Some concepts are themselves named with a negation word: "Ego
+        # Depletion Myth" is the curated topic. In that case the cue belongs to
+        # the concept and must not cancel the match.
+        bank_has_negation = _has_negation(bank_topic)
+        for candidate_tokens, candidate_text, candidate_sequence in candidate_pairs:
+            # Negated/opposite theses are never mapped by phrase overlap,
+            # unless the negation word is part of the BANK concept itself.
+            if not bank_has_negation and _has_negation(candidate_text):
+                continue
+            # 1) Natural phrasing: the BANK phrase appears as a contiguous run
+            #    ("how the paradox of choice works"). Extra words no longer
+            #    break the match.
+            if _contains_run(candidate_sequence, bank_sequence):
+                if 1.0 > best_score:
+                    best, best_score = bank_topic, 1.0
+                continue
+            # 2) Curated alias, e.g. "anchor effect" -> Anchoring.
+            alias_hit = False
+            for alias in aliases:
+                if _contains_run(candidate_sequence, _stemmed_tokens(alias)):
+                    if 0.98 > best_score:
+                        best, best_score = bank_topic, 0.98
+                    alias_hit = True
+                    break
+            if alias_hit:
+                continue
+            # 3) Order-independent full containment: every distinctive BANK
+            #    token is present somewhere in the candidate.
+            if bank_tokens <= candidate_tokens:
+                score = min(0.97, 0.90 + 0.01 * len(bank_tokens))
+                if score > best_score:
+                    best, best_score = bank_topic, score
+                continue
+            # 4) Conservative partial overlap. A single ambiguous token never
+            #    proves a multi-word concept, and a single shared token cannot
+            #    reach a multi-token BANK topic.
+            if not bank_specific:
+                continue
             candidate_specific = ((candidate_tokens - broad_tokens)
                                   - GENERIC_BANK_TOKENS)
             if not candidate_specific:
@@ -1473,6 +1709,12 @@ def _match_bank_topic(topic, bank_topics, extra_texts=None,
             intersection = candidate_specific & bank_specific
             if not intersection:
                 continue
+            if len(intersection) == 1:
+                only = next(iter(intersection))
+                if only in AMBIGUOUS_BANK_TOKENS:
+                    continue
+                if len(bank_specific) > 1:
+                    continue
             jaccard = len(intersection) / float(
                 len(candidate_tokens | bank_tokens))
             containment = len(intersection) / float(
@@ -1481,9 +1723,7 @@ def _match_bank_topic(topic, bank_topics, extra_texts=None,
             # A strong multi-token match is preserved even when broad words
             # make the raw containment ratio look weak: either the candidate's
             # specific tokens are all part of the bank concept, or every
-            # specific bank token appears in the candidate. A single broad
-            # token never reaches this branch because it is filtered out of
-            # both specific sets above.
+            # specific bank token appears in the candidate.
             if (len(candidate_tokens) >= 2
                     and candidate_specific <= bank_specific):
                 score = max(score, 0.9)
@@ -1534,7 +1774,8 @@ def _keyword_hits(text, keywords):
 
 
 def _assess_niche(topic, text, config, bank_match=False, bank_score=0.0,
-                  explicit_bank=False, primary_text=None, manual_texts=None):
+                  explicit_bank=False, primary_text=None, manual_texts=None,
+                  bank_topic=None):
     """Score niche fit and explain the accept/reject decision.
 
     Acceptance requires at least one genuinely specific psychology concept or
@@ -1549,7 +1790,9 @@ def _assess_niche(topic, text, config, bank_match=False, bank_score=0.0,
     blob = _clean_title("%s %s %s" % (topic or "", primary or "", text or "")).lower()
     primary_blob = _clean_title("%s %s" % (topic or "", primary or "")).lower()
 
-    priority_hits = _keyword_hits(blob, rules.get("priority_keywords"))
+    contextual_signal_hits = _contextual_signal_hits(primary_blob)
+    priority_hits = sorted(set(_keyword_hits(blob, rules.get("priority_keywords")))
+                           | set(contextual_signal_hits))
     positive_hits = _keyword_hits(blob, rules.get("positive_keywords"))
     exclude_hits = _keyword_hits(blob, rules.get("exclude_keywords"))
     primary_exclude = _keyword_hits(primary_blob, rules.get("exclude_keywords"))
@@ -1599,8 +1842,9 @@ def _assess_niche(topic, text, config, bank_match=False, bank_score=0.0,
             manual_blob, rules.get("contextual_exclude_keywords"))
         if not manual_context:
             continue
-        manual_priority = _keyword_hits(
-            manual_blob, rules.get("priority_keywords"))
+        manual_priority = sorted(
+            set(_keyword_hits(manual_blob, rules.get("priority_keywords")))
+            | set(_contextual_signal_hits(manual_blob)))
         manual_positive = _keyword_hits(
             manual_blob, rules.get("positive_keywords"))
         manual_specific = [
@@ -1635,14 +1879,22 @@ def _assess_niche(topic, text, config, bank_match=False, bank_score=0.0,
         "broad": broad_hits,
         "specific": sorted(set(specific_priority + specific_positive
                                + contextual_specific)),
+        "contextual_specific": contextual_signal_hits,
         "secondary_excluded": secondary_exclude,
         "secondary_contextual": secondary_contextual,
         "manual_excluded": sorted(set(manual_hard + manual_contextual)),
     }
 
     genuine_bank = bool(bank_match and not explicit_bank)
+    # A curated alias match (0.98) is as trustworthy as an exact phrase (1.0).
+    # Order-independent containment tops out at 0.97 and partial overlap at
+    # 0.90, so this threshold admits aliases without admitting fuzzy matches.
     exact_bank = bool(genuine_bank
-                      and (_as_float(bank_score, 0.0) or 0.0) >= 1.0)
+                      and (_as_float(bank_score, 0.0) or 0.0) >= 0.98)
+    # Phase 6A: one strong, specific concept is enough. Priority concepts are
+    # curated psychology terms (gaslighting, maslow, love bombing, ...); broad
+    # words are filtered out above and can never reach this set.
+    strong_concept = bool(specific_priority)
     specific_present = bool(specific_priority or specific_positive
                             or contextual_specific or genuine_bank)
     signal_count = len(priority_keys | positive_keys | contextual_keys)
@@ -1652,7 +1904,7 @@ def _assess_niche(topic, text, config, bank_match=False, bank_score=0.0,
         # A framing phrase is supporting context, not a specific concept.
         signal_count += 1
     core = specific_present and (
-        signal_count >= 2 or explicit_bank or exact_bank)
+        signal_count >= 2 or strong_concept or explicit_bank or exact_bank)
 
     if manual_hard or manual_contextual:
         excluded = sorted(set(manual_hard + manual_contextual))
@@ -1680,11 +1932,11 @@ def _assess_niche(topic, text, config, bank_match=False, bank_score=0.0,
         evidence = sorted(set(specific_priority + specific_positive
                               + contextual_specific))
         if evidence:
-            detail = "only one distinct signal: %s" % ", ".join(evidence)
+            detail = "only unsupported/weak signals: %s" % ", ".join(evidence)
         else:
             detail = "no specific psychology concept"
-        reason = ("Rejected: needs two distinct psychology signals or one "
-                  "specific concept with supporting context (%s)." % detail)
+        reason = ("Rejected: needs one strong specific psychology concept or "
+                  "two distinct supporting signals (%s)." % detail)
         return {"score": score, "accepted": False, "reason": reason,
                 "signals": signals}
     if score < min_relevance:
@@ -1697,6 +1949,10 @@ def _assess_niche(topic, text, config, bank_match=False, bank_score=0.0,
 
     matched = sorted(set(specific_priority + specific_positive
                          + contextual_specific))
+    if not matched and genuine_bank:
+        # Phase 6A: an accepted BANK match used to print an empty signal list.
+        # Always name the concept that supplied the evidence.
+        matched = ["BANK: %s" % (bank_topic or "curated topic")]
     if explicit_bank:
         reason = ("Accepted: explicit manual bank mapping to a curated Mindforge "
                   "topic, supported by: %s (relevance %.1f/100)."
@@ -1845,7 +2101,8 @@ def _topic_row(topic, group, config, repetition, bank_topics, vocab,
                                bank_match=in_bank, bank_score=bank_score,
                                explicit_bank=is_explicit,
                                primary_text=primary_title,
-                               manual_texts=manual_texts)
+                               manual_texts=manual_texts,
+                               bank_topic=bank_topic)
     niche = assessment["score"]
     final = _weighted_final(audience, recency, outlier_component, niche,
                             repetition_penalty, weights)
@@ -2038,7 +2295,8 @@ def _video_niche_counts(videos, config, bank_topics):
         assessment = _assess_niche(
             topic, title, config, bank_match=bool(bank_topic),
             bank_score=bank_score, explicit_bank=is_explicit, primary_text=title,
-            manual_texts=[title] if is_manual and title else None)
+            manual_texts=[title] if is_manual and title else None,
+            bank_topic=bank_topic)
         if assessment["accepted"]:
             relevant += 1
         else:

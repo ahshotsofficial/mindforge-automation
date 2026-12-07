@@ -639,10 +639,210 @@ class TestNicheFiltering(TempResearch):
         self.assertTrue(accepted[0]["accepted"])
         self.assertTrue(accepted[0]["niche_signals"]["specific"])
 
-    def test_single_specific_signal_without_context_is_rejected(self):
-        accepted, rejected = self._detailed([video("Dysregulation", 400)])
+    def test_one_strong_specific_concept_is_enough(self):
+        # Phase 6A: a curated, specific concept no longer needs a second
+        # unrelated signal. "Dysregulation" is the minimal case.
+        for title in ("Dysregulation", "Why Maslow's Hierarchy Of Needs Matters"):
+            accepted, rejected = self._detailed([video(title, 400)])
+            self.assertEqual(rejected, [], title)
+            self.assertEqual(len(accepted), 1, title)
+            self.assertTrue(accepted[0]["accepted"], title)
+            self.assertTrue(accepted[0]["niche_signals"]["specific"], title)
+
+    def test_phase6_false_negatives_are_accepted(self):
+        titles = [
+            "Why Maslow's Hierarchy Of Needs Matters",
+            "How gaslighting actually works",
+            "What love bombing really is",
+            "The signs of a narcissistic relationship",
+            "Why narcissistic abuse is hard to see",
+            "How narcissistic are you?",
+            "Why codependent may be the wrong label",
+            "What is borderline personality disorder?",
+            "How Emotional Maturity Changes Who You Can Actually Love",
+            "Being Betrayed In Love",
+            "The Importance of a Breakdown",
+            "How to Make Friends (and Keep Them)",
+            "Why does romance feel so dead?",
+            "The Problem with Over-Friendly People",
+            "How To Know Yourself",
+            "The most teachable moments might happen when parents aren't there",
+        ]
+        for title in titles:
+            accepted, rejected = self._detailed([video(title, 400)])
+            self.assertEqual(rejected, [], title)
+            self.assertEqual(len(accepted), 1, title)
+            self.assertTrue(accepted[0]["accepted"], title)
+            self.assertTrue(accepted[0]["niche_signals"]["specific"], title)
+
+    def test_phase6_semantic_bank_false_positive_is_rejected(self):
+        title = "Why We Don't Have Much Choice in Dating (Despite the Apps)"
+        bank = g_bank_topics()
+        match, score = r._match_bank_topic(
+            title, bank,
+            broad_keywords=self.config["niche_rules"]["broad_keywords"])
+        self.assertIsNone(match, (match, score))
+        accepted, rejected = self._detailed([video(title, 600)])
         self.assertEqual(accepted, [])
-        self.assertIn("two distinct", rejected[0]["rejection_reason"].lower())
+        self.assertEqual(len(rejected), 1)
+        self.assertFalse(rejected[0]["in_bank"])
+        self.assertEqual(rejected[0]["niche_signals"]["specific"], [])
+        self.assertIn("dating", rejected[0]["niche_signals"]["broad"])
+
+    def test_single_ambiguous_token_never_maps_a_bank_concept(self):
+        bank = g_bank_topics()
+        broad = self.config["niche_rules"]["broad_keywords"]
+        for title, concept in (
+            ("Choice", "The Paradox of Choice"),
+            ("Much Choice in Dating", "The Paradox of Choice"),
+            ("Spotlight", "Spotlight Effect"),
+            ("Flow", "Flow State"),
+            ("IKEA Haul", "The IKEA Effect"),
+        ):
+            match, _score = r._match_bank_topic(
+                title, bank, broad_keywords=broad)
+            self.assertNotEqual(match, concept, title)
+
+    def test_negation_and_opposite_thesis_do_not_map_by_token(self):
+        bank = g_bank_topics()
+        broad = self.config["niche_rules"]["broad_keywords"]
+        for title, concept in (
+            ("Why negativity is not the problem", "Negativity Bias"),
+            ("Why we don't have much choice in dating", "The Paradox of Choice"),
+        ):
+            match, _score = r._match_bank_topic(
+                title, bank, broad_keywords=broad)
+            self.assertNotEqual(match, concept, title)
+
+    # -- Phase 6A.1: natural BANK phrasing + context-sensitive relevance ----
+    def test_all_240_synthetic_bank_forms_map_to_the_same_topic(self):
+        bank = g_bank_topics()
+        broad = self.config["niche_rules"]["broad_keywords"]
+        forms = ["{t}", "How {t} works", "The truth about {t}",
+                 "{t} explained", "What is {t}?"]
+        misses = []
+        for topic in bank:
+            for form in forms:
+                title = form.format(t=topic)
+                match, score = r._match_bank_topic(
+                    title, bank, extra_texts=[title],
+                    broad_keywords=broad)
+                if match != topic:
+                    misses.append((title, topic, match, score))
+        self.assertEqual(len(bank) * len(forms), 240)
+        self.assertEqual(misses, [])
+
+    def test_natural_bank_phrasings_are_accepted_without_cross_mapping(self):
+        cases = [
+            ("How the paradox of choice works", "The Paradox of Choice"),
+            ("How the flow state works", "Flow State"),
+            ("How the takeaway effect works", "The Takeaway Effect"),
+            ("Understanding the anchor effect", "Anchoring"),
+            ("What causes the illusion of transparency?",
+             "Illusion of Transparency"),
+            ("How attention residue affects focus", "Attention Residue"),
+        ]
+        for title, expected in cases:
+            accepted, rejected = self._detailed([video(title, 400)])
+            self.assertEqual(rejected, [], title)
+            self.assertEqual(len(accepted), 1, title)
+            row = accepted[0]
+            self.assertTrue(row["accepted"], title)
+            self.assertEqual(row["bank_topic"], expected, title)
+            self.assertNotEqual(row["bank_topic"], None, title)
+
+    def test_context_sensitive_false_positives_are_rejected(self):
+        titles = [
+            "Engine breakdown causes flight delays",
+            "Market breakdown wipes out savings",
+            "Server breakdown at the data center",
+            "Breakdown cover for your car",
+            "Romance scam warning issued by police",
+            "Romantic dinner recipes",
+            "Romance novel review",
+            "Parenting a puppy",
+            "Teachable machine tutorial",
+            "How to use Teachable to sell courses",
+            "Gaslighting in Among Us",
+        ]
+        for title in titles:
+            accepted, rejected = self._detailed([video(title, 600)])
+            self.assertEqual(accepted, [], title)
+            self.assertEqual(len(rejected), 1, title)
+            self.assertFalse(rejected[0]["accepted"], title)
+            self.assertTrue(rejected[0]["rejection_reason"], title)
+
+    def test_genuine_contextual_psychology_titles_are_accepted(self):
+        titles = [
+            "Emotional breakdown explained",
+            "The Importance of a Breakdown",
+            "Nervous breakdown recovery story",
+            "Why does romance feel so dead?",
+            "Parenting styles compared",
+            "The most teachable moments might happen when parents aren't there",
+            "How gaslighting actually works",
+        ]
+        for title in titles:
+            accepted, rejected = self._detailed([video(title, 400)])
+            self.assertEqual(rejected, [], title)
+            self.assertEqual(len(accepted), 1, title)
+            self.assertTrue(accepted[0]["accepted"], title)
+            self.assertTrue(accepted[0]["niche_signals"]["specific"], title)
+
+    def test_context_rules_are_not_blanket_accept_or_reject(self):
+        # The same word must flip only on context, not on the word itself.
+        cases = [
+            ("Engine breakdown causes flight delays", False),
+            ("Emotional breakdown explained", True),
+            ("Romance scam warning issued by police", False),
+            ("Why does romance feel so dead?", True),
+            ("Parenting a puppy", False),
+            ("Parenting styles compared", True),
+            ("Teachable machine tutorial", False),
+            ("The most teachable moments happen with parents", True),
+        ]
+        for title, expected in cases:
+            accepted, _rejected = self._detailed([video(title, 400)])
+            self.assertEqual(bool(accepted), expected, title)
+
+    def test_anchor_and_contagion_stay_ambiguous_alone(self):
+        bank = g_bank_topics()
+        broad = self.config["niche_rules"]["broad_keywords"]
+        for title in ("Anchor", "Contagion"):
+            match, _score = r._match_bank_topic(
+                title, bank, broad_keywords=broad)
+            self.assertIsNone(match, title)
+
+    def test_substring_words_never_trigger_keywords(self):
+        self.assertFalse(r._keyword_present("dangerous", "anger"))
+        self.assertFalse(r._keyword_present("5 dangerous discoveries", "anger"))
+        self.assertTrue(r._keyword_present("anger", "anger"))
+        accepted, rejected = self._detailed([
+            video("5 of the most dangerous scientific discoveries", 400)])
+        self.assertEqual(accepted, [])
+        self.assertTrue(rejected)
+        self.assertNotIn("anger", rejected[0]["niche_signals"]["specific"])
+        self.assertNotIn("anger", rejected[0]["niche_signals"]["positive"])
+
+    def test_new_terms_do_not_bypass_hard_exclusions(self):
+        for title in (
+            "Kardashian gaslighting update",
+            "Minecraft narcissistic abuse explained",
+            "Taylor Swift love bombing rumor",
+        ):
+            accepted, rejected = self._detailed([video(title, 400)])
+            self.assertEqual(accepted, [], title)
+            self.assertTrue(rejected, title)
+            self.assertTrue(rejected[0]["niche_signals"]["excluded"], title)
+
+    def test_accepted_reason_names_the_bank_concept(self):
+        accepted, _rejected = self._detailed([video("Spotlight Effect", 500)])
+        self.assertEqual(len(accepted), 1)
+        reason = accepted[0]["rejection_reason"] or " ".join(
+            accepted[0]["reasons"])
+        self.assertTrue(reason.strip(), "accepted reason must not be empty")
+        self.assertNotIn("signals:  (", reason)
+        self.assertIn("spotlight", reason.lower())
 
     def test_unicode_apostrophe_label_is_readable(self):
         label = r.extract_topic(
@@ -1568,7 +1768,10 @@ class TestGenerateIntegration(GenerateSandbox):
         pkg, meta = g.generate_package("2027-07-01")
         self.assertEqual(pkg["topic"], "Negativity Bias")
         self.assertTrue(meta["source"].startswith("research:"))
-        self.assertEqual(len(pkg), 15)
+        # 15 legacy fields + duration_seconds + timing (Phase 6A.1).
+        self.assertEqual(len(pkg), 17)
+        self.assertIn("duration_seconds", pkg)
+        self.assertIn("timing", pkg)
         self.assertEqual(len(pkg["scenes"]), 5)
         self.assertEqual(len(pkg["titles"]), 3)
 

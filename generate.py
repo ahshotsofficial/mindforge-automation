@@ -62,16 +62,16 @@ BANK = [
         "topic": "Dopamine Detox",
         "misconception": "Dopamine is the pleasure chemical.",
         "truth": "Dopamine is about WANTING, not liking. Your brain fires it before the reward, chasing it.",
-        "mechanism": "Every scroll, ping and like gives a tiny dopamine spike. Nothing satisfies — so you scroll again. The loop, not the pleasure, is the product.",
-        "evidence": "A 2020 Cambridge study on compulsive checking found reward prediction errors spike even when users reported feeling bored.",
+        "mechanism": "Every scroll, ping and like is a cue tied to a possible reward. Nothing satisfies — so you scroll again. The loop, not the pleasure, is the product.",
+        "evidence": "Research on reward prediction errors suggests reward cues can keep you checking even when the payoff feels flat. The exact size of the effect varies by person and context.",
         "action": "Delay your first phone check by 30 minutes tomorrow. Notice the itch. That's the loop."
     },
     {
         "topic": "Negativity Bias",
         "misconception": "Bad days mean a bad life.",
-        "truth": "Your brain weights negative events ~5x heavier than positive ones. It's a survival feature.",
+        "truth": "Your brain tends to weight negative events more heavily than positive ones. It's a survival feature.",
         "mechanism": "Ancestors who ignored a rustling bush died. You inherited a brain that treats a rude email like a predator.",
-        "evidence": "Baumeister's classic 'Bad is stronger than good' review (2001) found negative info is processed more thoroughly across every domain studied.",
+        "evidence": "Baumeister's classic 'Bad is stronger than good' review (2001) found negative information is processed more thoroughly across many domains.",
         "action": "Write down 3 things that went right tonight. It's not cringe — it's counterweight."
     },
     {
@@ -95,7 +95,7 @@ BANK = [
         "misconception": "Unfinished tasks fade away.",
         "truth": "Your brain keeps unfinished tasks open like 40 browser tabs — on purpose.",
         "mechanism": "Open loops create cognitive tension. That's why cliffhangers work and why you can't relax with a messy to-do list.",
-        "evidence": "Waiters remember unpaid orders perfectly — and forget them seconds after the bill is paid. Zeigarnik, 1927.",
+        "evidence": "Early observations of waiters suggested they remembered unpaid orders and forgot them once the bill was paid (Zeigarnik, 1927). Later work focuses on the tension of unfinished goals.",
         "action": "Can't focus? Write the unfinished task on paper. The loop closes. Your RAM frees up."
     },
     {
@@ -111,7 +111,7 @@ BANK = [
         "misconception": "The new phone will make you happy.",
         "truth": "Every upgrade becomes your boring baseline within weeks. Your brain resets happiness to neutral.",
         "mechanism": "Evolution can't let you stay satisfied — satisfaction stops the striving that kept ancestors alive. You're built to adapt.",
-        "evidence": "Lottery winners and paraplegics converged to near-baseline happiness within a year — Brickman's famous 1978 study.",
+        "evidence": "Brickman's 1978 study found lottery winners and people with spinal injuries tended to return toward baseline happiness; later research shows the pattern is imperfect.",
         "action": "Want more joy? Don't add. Pause and subtract familiarity: skip your favorite thing for 2 weeks."
     },
     {
@@ -125,17 +125,17 @@ BANK = [
     {
         "topic": "Decision Fatigue",
         "misconception": "You're lazy after 3pm.",
-        "truth": "Every decision drains the same fuel tank. By evening, your brain picks whatever's easiest.",
-        "mechanism": "Judges grant parole ~65% at the start of sessions and near 0% before breaks. Not cruel — depleted.",
-        "evidence": "Danziger et al. (2011), PNAS: favorable rulings peaked at session start and dropped to near-zero before food breaks.",
+        "truth": "Some studies suggest decisions can drain mental energy; by evening, you may default to whatever's easiest.",
+        "mechanism": "A widely cited 2011 study found judges' parole rulings dropped before breaks — but later analyses argue case order explains much of the pattern. Treat the effect as contested.",
+        "evidence": "Danziger et al. (2011), PNAS, reported favorable rulings peaked at session start and fell before food breaks; the finding remains debated.",
         "action": "Decide tonight: clothes, breakfast, first task. Save your 3pm brain from your 9am brain."
     },
     {
         "topic": "Social Contagion",
         "misconception": "Your mood is only yours.",
         "truth": "Emotions spread through your network like a virus — up to 3 people away from you.",
-        "mechanism": "Mirror systems copy micro-expressions, tone and posture automatically. Your face is a broadcast tower.",
-        "evidence": "Framingham Heart Study data (Fowler & Christakis, 2008): happiness clusters spread through 3 degrees of social connection.",
+        "mechanism": "Mood, tone and posture can spread through social contact. The mirror-system story is one proposed mechanism, not a settled one.",
+        "evidence": "Framingham Heart Study data (Fowler & Christakis, 2008) found happiness clustered within three degrees of social connection; causal claims are contested.",
         "action": "You can't control everything you feel. But you control who you stand next to. Choose carefully."
     },
     {
@@ -167,7 +167,7 @@ BANK = [
         "misconception": "Calm comes from the mind.",
         "truth": "You can hack anxiety directly through the body. Exhale longer than you inhale.",
         "mechanism": "Long exhales activate the vagus nerve, which tells your heart to slow down. Mind follows body — not just the other way.",
-        "evidence": "A 2017 Frontiers in Psychology review: slow breathing protocols reliably reduced cortisol and increased relaxation markers.",
+        "evidence": "A 2017 review in Frontiers in Psychology reported that slow-breathing practices can increase relaxation markers; effects on cortisol are less consistent.",
         "action": "Inhale 4 seconds. Exhale 8. Do it 5 times. That's a nervous system reset, no app required."
     },
     {
@@ -183,15 +183,15 @@ BANK = [
         "misconception": "New habits need new time slots.",
         "truth": "The easiest habit to build attaches to one you already have.",
         "mechanism": "Existing habits are established neural highways. Piggybacking skips the hardest part: remembering.",
-        "evidence": "A 2019 framework from BJ Fogg's Stanford Behavior Lab: anchoring new behaviors to existing routines doubled adherence vs. time-based cues.",
+        "evidence": "Habit research and clinical practice suggest anchoring a new behavior to an existing routine can make it easier to remember (Fogg's Tiny Habits framework). The size of the advantage varies.",
         "action": "Formula: 'After I [existing habit], I will [tiny new habit].' After coffee, one pushup. That's it."
     },
     {
         "topic": "Ego Depletion Myth",
         "misconception": "Willpower is a muscle that runs out.",
-        "truth": "It's more like a mindset. People who BELIEVE willpower is unlimited actually perform better late in the day.",
-        "mechanism": "Your beliefs about fatigue set your limits. Repeated studies show the 'tank' refills when you think it does.",
-        "evidence": "Job, Dweck & Walton (2010): people who believed willpower was abundant showed no afternoon performance drop.",
+        "truth": "It's more like a mindset. People who believe willpower is abundant may perform better late in the day.",
+        "mechanism": "Your beliefs about fatigue can shape your limits, though the effect is not universal.",
+        "evidence": "Job, Dweck & Walton (2010) found that people who believed willpower was abundant showed less of a performance drop; the effect is not universal.",
         "action": "That 'I'm too tired to start' voice at 8pm? Test it. Start for 2 minutes. Watch the tank refill."
     },
     {
@@ -207,7 +207,7 @@ BANK = [
         "misconception": "Sleep is downtime.",
         "truth": "While you sleep, your brain replays the day at high speed and files what matters.",
         "mechanism": "During deep sleep, the hippocampus re-broadcasts the day's memories to the cortex for long-term storage. All-nighters delete the work you did.",
-        "evidence": "A 2021 Nature study: participants who slept after learning showed ~40% better recall than those who stayed awake — same study time.",
+        "evidence": "Decades of sleep research show that sleeping after learning improves recall compared with staying awake, though the size of the benefit varies.",
         "action": "Studying for something important? Review it right before bed. Sleep is your study session's second half."
     },
     {
@@ -215,7 +215,7 @@ BANK = [
         "misconception": "You estimate prices and numbers independently.",
         "truth": "The first number you see drags every later judgment toward it — even random ones.",
         "mechanism": "Your brain adjusts away from the anchor, but never adjusts far enough. Every negotiator knows this.",
-        "evidence": "Kahneman: a rigged roulette wheel landed on 10 — participants' guesses of African UN nations dropped by ~10 countries versus a wheel showing 65.",
+        "evidence": "Tversky & Kahneman (1974): after a rigged wheel stopped at 10 or 65, median estimates of the percentage of African nations in the UN were about 25% and 45%.",
         "action": "Before any negotiation, set YOUR anchor first — even in your head. Never let them place the first number."
     },
     {
@@ -231,23 +231,23 @@ BANK = [
         "misconception": "You remember your contributions accurately.",
         "truth": "You systematically overestimate how much YOU did — in every group, every project, every household.",
         "mechanism": "Your own effort is fully visible to you. Everyone else's work is invisible unless you look. So your ledger inflates.",
-        "evidence": "Ross & Sicoly (1978): spouses' estimates of their share of household work summed to well over 100%.",
+        "evidence": "Ross & Sicoly (1979), Journal of Personality and Social Psychology: spouses' estimates of their own share of household work summed to more than 100%.",
         "action": "Before you say 'I did everything', assume your mental ledger is inflated. It is. Thank someone specific today."
     },
     {
         "topic": "The Paradox of Choice",
         "misconception": "More options = more freedom = more happiness.",
-        "truth": "Beyond ~a handful of options, more choice creates paralysis and regret — not satisfaction.",
-        "mechanism": "Every option carries imagined trade-offs. With 57 choices, even a great pick feels like you lost 56 others.",
-        "evidence": "Iyengar & Lepper's jam study (2000): 24 jam options drew more browsers; 6 options sold ~10x more.",
-        "action": "For big decisions, cut the menu to 3. 'Good enough' beats 'best' — because 'best' doesn't exist under 57 tabs."
+        "truth": "A moderate number of options can help; beyond that, more choice can increase paralysis and regret — especially when options are hard to compare.",
+        "mechanism": "Every option carries imagined trade-offs. Rejecting options can feel like a loss, even when the choice is good.",
+        "evidence": "Iyengar & Lepper's jam study (2000): 24 jam options drew more browsers; in that study, 6 options sold about 10x more.",
+        "action": "For big decisions, cut the menu to 3. 'Good enough' beats 'best' when 'best' is unknowable."
     },
     {
         "topic": "Post-Traumatic Growth",
         "misconception": "Trauma only destroys.",
-        "truth": "A majority of trauma survivors report at least one domain of positive growth afterward.",
+        "truth": "Many trauma survivors report at least one domain of positive growth afterward.",
         "mechanism": "Suffering shatters assumptions. Rebuilding them — deliberately — can produce deeper relationships, new priorities, and real strength.",
-        "evidence": "Tedeschi & Calhoun's research: 50–70% of trauma survivors report growth in at least one of five life domains.",
+        "evidence": "Tedeschi & Calhoun's research suggests roughly half to two-thirds of trauma survivors report growth in at least one of five life domains; growth often coexists with distress.",
         "action": "Not every wound is a gift — but the question 'who am I becoming because of this?' is worth asking. Ask it."
     },
     {
@@ -255,7 +255,7 @@ BANK = [
         "misconception": "You must separate work from fun.",
         "truth": "Pair a 'should' with a 'want' and the 'should' inherits the pull.",
         "mechanism": "Instant gratification is the strongest force in habit design. Bundle it with delayed payoffs and both fire at once.",
-        "evidence": "Milkman's gym study (2014): tempting audiobooks ONLY available at the gym increased gym visits by 51%.",
+        "evidence": "Milkman's gym study (2014): making tempting audiobooks available only at the gym increased gym visits by about 51% in that sample.",
         "action": "Only listen to your favorite podcast while walking. Only that show while doing chores. Design the bundle."
     },
     {
@@ -287,23 +287,23 @@ BANK = [
         "misconception": "New habits should start... whenever.",
         "truth": "Temporal landmarks — Mondays, birthdays, New Year — measurably boost follow-through.",
         "mechanism": "Landmarks create a 'new me' narrative. The old self 'failed'; the new self is unburdened by that ledger.",
-        "evidence": "Dai, Milkman & Riis (2014): Google searches for 'gym' spiked ~82% above baseline right after temporal landmarks.",
+        "evidence": "Dai, Milkman & Riis (2014) found that gym-related searches rose sharply after temporal landmarks such as Mondays and New Year.",
         "action": "Don't wait for motivation. Wait for a landmark — or manufacture one: 'New chapter starts Tuesday, March 3.'"
     },
     {
         "topic": "Platonic Cueing / Power Posing",
         "misconception": "Body language is only about how others see you.",
-        "truth": "Your posture feeds back into your own hormones and confidence — slightly, but measurably.",
-        "mechanism": "Expansive postures are associated with small shifts in felt confidence and reduced cortisol in several replications.",
-        "evidence": "Carney et al. (2010) found posture shifts in hormones; 2 minutes of expansion before a task is the honest, replicated takeaway.",
+        "truth": "Your posture can feed back into how confident you feel — a small effect, not a hormone switch.",
+        "mechanism": "Expansive postures are associated with small shifts in felt confidence. The original hormone findings have not replicated reliably.",
+        "evidence": "Carney et al. (2010) reported hormone changes from posture, but later replications were inconsistent. The more reliable takeaway is a modest change in how confident people say they feel.",
         "action": "Before a hard conversation, stand tall for 2 minutes alone. Not magic — a small, free edge."
     },
     {
         "topic": "The Fundamental Need for Autonomy",
         "misconception": "Rewards are the best motivator.",
-        "truth": "Control over your own time and choices beats money for long-term motivation.",
-        "mechanism": "Self-Determination Theory: autonomy, competence, relatedness. Autonomy comes first — remove it and intrinsic drive collapses.",
-        "evidence": "A large 2017 meta-analysis (Deci et al.) confirmed tangible rewards undermine intrinsic motivation for interesting tasks.",
+        "truth": "Control over your own time and choices can matter more than money for sustained motivation.",
+        "mechanism": "Self-Determination Theory: autonomy, competence, and relatedness are basic psychological needs. Undermine autonomy and intrinsic motivation often suffers.",
+        "evidence": "Deci, Koestner & Ryan's 1999 meta-analysis found that tangible rewards can undermine intrinsic motivation for interesting tasks; the effect depends on how rewards are used.",
         "action": "Feeling burnt out? It may not be the work. It may be that you have zero say in HOW you do it. Fix the second thing."
     },
     {
@@ -319,21 +319,21 @@ BANK = [
         "misconception": "Instagram shows you how well others are doing.",
         "truth": "It shows you their highlight reel — and you compare it to your behind-the-scenes. Rigged game.",
         "mechanism": "Upward social comparison against curated data triggers envy and self-doubt. The data itself is false.",
-        "evidence": "A 2018 University of Pennsylvania experiment: limiting social media to 30 min/day reduced loneliness and depression in 3 weeks.",
+        "evidence": "A 2018 University of Pennsylvania experiment found that limiting social media to about 30 minutes a day reduced loneliness and depression over three weeks in that sample.",
         "action": "Compare yourself to your last 6 months. That's the only fair dataset. Unfollow the rest."
     },
     {
         "topic": "The Emotional Contagion of Loneliness",
         "misconception": "Loneliness is just being alone.",
-        "truth": "Loneliness is a biological alarm — as dangerous as smoking 15 cigarettes a day.",
+        "truth": "Loneliness is a biological alarm; chronic loneliness is associated with health risks comparable to well-known physical risks.",
         "mechanism": "Perceived isolation triggers hypervigilance, inflammation and worse sleep. The body treats it like starvation.",
-        "evidence": "Holt-Lunstad's meta-analysis (2010, 148 studies): weak social ties raised mortality risk ~50% — comparable to smoking and obesity.",
+        "evidence": "Holt-Lunstad's meta-analysis (2010, 148 studies) found weak social ties were associated with about a 50% higher mortality risk — comparable to well-known health risks.",
         "action": "Text one person right now. Not to network. Just to be someone's third-degree connection. It literally adds time."
     },
     {
         "topic": "Attention Residue",
         "misconception": "Multitasking makes you efficient.",
-        "truth": "Switching tasks leaves mental residue: part of your brain stays stuck on the last task for 20+ minutes.",
+        "truth": "Switching tasks leaves mental residue: part of your brain stays stuck on the last task.",
         "mechanism": "Every tab-switch leaves unfinished processing behind. The cost isn't the switch — it's the residue after it.",
         "evidence": "Sophie Leroy (2009): performance on the next task dropped unless the previous task was fully closed off.",
         "action": "Batch your checking. Phone, email, Slack — 3 fixed windows a day. Between them, one tab. Be boring, be fast."
@@ -357,10 +357,10 @@ BANK = [
     {
         "topic": "The Midpoint Motivation Spike",
         "misconception": "Motivation declines steadily toward a deadline.",
-        "truth": "Progress is slow at the start, surges right after the halfway point, and spikes at the end.",
-        "mechanism": "At the midpoint, remaining work finally looks smaller than completed work. The brain's accounting flips.",
-        "evidence": "Amit Kabeli & Amar: sushi diners ate faster and more when told they were past the midpoint of their plate.",
-        "action": "Feeling stuck early on? Pretend it's the middle. Fake landmarks work on your own brain."
+        "truth": "Effort often lags at the start, accelerates after the halfway point, and spikes near the end — in some goal-pursuit studies.",
+        "mechanism": "At the midpoint, remaining work can finally look smaller than completed work. The shift is about perception, not a literal brain accounting switch.",
+        "evidence": "Goal-pursuit research suggests perceived progress can shift effort around the midpoint; results vary by task and framing.",
+        "action": "Feeling stuck early on? Break the task in half and notice the progress you've already made. Reframing the midpoint can help."
     },
     {
         "topic": "Emotional Labeling (Affect Labeling)",
@@ -375,7 +375,7 @@ BANK = [
         "misconception": "Big goals need big starts.",
         "truth": "Shrink every habit to under two minutes. The goal isn't the result — it's becoming the kind of person who starts.",
         "mechanism": "Habits fail at the startup cost, not the workload. A 'read one page' habit keeps the identity alive; volume can grow later.",
-        "evidence": "Behavioral research on habit formation (Lally et al., 2010): automaticity depends on repetition consistency far more than intensity.",
+        "evidence": "Habit-formation research (Lally et al., 2010) suggests automaticity depends more on repeated consistency than on intensity; the 'two-minute' rule itself is a coaching heuristic, not a laboratory finding.",
         "action": "'Read before bed' fails. 'Read ONE page' works — and pages stack. Start stupidly small tonight."
     },
     {
@@ -383,7 +383,7 @@ BANK = [
         "misconception": "You're just bad at discipline at night.",
         "truth": "Staying up scrolling is a protest. You're reclaiming the daytime that work stole from you.",
         "mechanism": "People with low daytime autonomy sacrifice sleep for a sense of free time. The problem isn't night — it's the day.",
-        "evidence": "A 2020 Frontiers in Psychology study: lower daytime control and higher evening self-regulation failure predicted bedtime procrastination.",
+        "evidence": "A 2020 Frontiers in Psychology study found lower daytime control and higher evening self-regulation failure predicted bedtime procrastination in that sample.",
         "action": "Guard 30 minutes of genuinely YOUR time during the day. Your nights stop fighting for it back."
     },
     {
@@ -415,7 +415,7 @@ BANK = [
         "misconception": "Anxiety is a malfunction.",
         "truth": "Anxiety is your threat-detection system working — just pointed at the wrong targets.",
         "mechanism": "The system can't tell a deadline from a predator. It raises arousal to make you act. The signal is 'prepare', not 'panic'.",
-        "evidence": "A 2019 review: moderate anxiety improves performance on tasks requiring vigilance — the Yerkes-Dodson curve, replicated.",
+        "evidence": "Reviews of the Yerkes-Dodson literature suggest moderate arousal can help vigilance tasks, but the relationship is not a simple curve for all tasks.",
         "action": "Ask your anxiety: 'What are you telling me to prepare for?' Then actually prepare. Signal received."
     },
     {
@@ -429,9 +429,9 @@ BANK = [
     {
         "topic": "The Contrast Effect",
         "misconception": "You judge things on their merits.",
-        "truth": "You judge everything against whatever came right before it. Order changes reality.",
-        "mechanism": "Perception is relative. An average apartment looks great after a terrible one. A compliment lands flat after a great one.",
-        "evidence": "Real estate agents showed houses in descending price order rated as more attractive overall (Northcraft & Neale, 1986).",
+        "truth": "You rarely judge something in isolation. A prior number or experience pulls your rating toward it.",
+        "mechanism": "Perception is comparative. An average apartment looks better after a terrible one. A compliment lands flat after a great one. The reference point does much of the work.",
+        "evidence": "Northcraft & Neale (1987): in a real-estate appraisal task, both experts and amateurs adjusted insufficiently from a manipulated listing price — an anchoring result used here to illustrate relative judgment.",
         "action": "Sequence your life deliberately: hard things first, rewards after. Your brain will rate the rewards higher."
     },
     {
@@ -445,13 +445,334 @@ BANK = [
 ]
 
 # ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Phase 6A: claims audit + validation gate
+# ---------------------------------------------------------------------------
+# Every BANK topic is audited here before a package may be accepted.
+#   "verified"  - citation and claim checked against the published source.
+#   "qualified" - wording softened to what the evidence supports.
+#   "removed"   - an unsupported number, study or mechanism was removed.
+# The gate also blocks known-bad strings so a future edit cannot silently
+# reintroduce a fabricated statistic.
+CLAIM_AUDIT = {
+    "Dopamine Detox": ("qualified", "Removed the unverified 2020 Cambridge study; kept reward-prediction-error framing as a qualified description."),
+    "Negativity Bias": ("qualified", "Removed the unsupported '~5x' multiplier; kept Baumeister (2001)."),
+    "Spotlight Effect": ("verified", "Gilovich, Medvec & Savitsky (2000); ~46% estimated vs ~23% actual."),
+    "Implementation Intentions": ("verified", "Gollwitzer & Sheeran meta-analysis (94 studies)."),
+    "The Zeigarnik Effect": ("qualified", "Early waiter observation qualified; later work concerns unfinished-goal tension."),
+    "Emotional Granularity": ("qualified", "2017 Emotion study retained with softer causal wording."),
+    "Hedonic Adaptation": ("qualified", "Brickman (1978) retained; baseline convergence described as imperfect."),
+    "The Mere Exposure Effect": ("verified", "Zajonc (1968)."),
+    "Decision Fatigue": ("qualified", "Danziger et al. (2011) retained but explicitly described as contested."),
+    "Social Contagion": ("qualified", "Fowler & Christakis (2008) retained; causal claims marked contested."),
+    "Loss Aversion": ("verified", "Kahneman & Tversky prospect theory (1979); ~2x estimate."),
+    "The Peak-End Rule": ("verified", "Kahneman cold-water experiment."),
+    "Cognitive Dissonance": ("verified", "Festinger & Carlsmith (1959)."),
+    "Parasympathetic Breathing": ("qualified", "2017 Frontiers review retained; cortisol effects qualified."),
+    "The Dunning-Kruger Effect": ("verified", "Kruger & Dunning (1999)."),
+    "Habit Stacking": ("removed", "Removed the fabricated 2019 'doubled adherence' claim; kept Fogg anchoring as qualified practice."),
+    "Ego Depletion Myth": ("qualified", "Job, Dweck & Walton (2010) retained; 'no drop' softened to 'less of a drop'."),
+    "The Takeaway Effect": ("verified", "Worchel cookie-jar study (1975)."),
+    "Sleep & Memory Consolidation": ("removed", "Removed the unverified 2021 Nature / 40% claim; replaced with general sleep-memory evidence."),
+    "Anchoring": ("verified", "Tversky & Kahneman (1974) roulette-wheel study; median UN estimates about 25% vs 45%."),
+    "The Progress Principle": ("verified", "Amabile & Kramer diary research (~12,000 entries)."),
+    "Egocentric Bias": ("verified", "Ross & Sicoly (1979), JPSP 37, 322-336; self-share estimates exceeded 100%."),
+    "The Paradox of Choice": ("removed", "Removed invented '57 choices / 56 others / 57 tabs'; jam study retained with in-study wording."),
+    "Post-Traumatic Growth": ("qualified", "50-70% softened to roughly half to two-thirds; distress caveat added."),
+    "Temptation Bundling": ("verified", "Milkman gym study (2014); ~51% qualified to that sample."),
+    "Illusion of Transparency": ("verified", "Gilovich, Savitsky & Medvec (1998)."),
+    "Fundamental Attribution Error": ("verified", "Ross (1977)."),
+    "Cognitive Reappraisal": ("verified", "Brooks (2014) anxiety-as-excitement study."),
+    "The Fresh Start Effect": ("qualified", "Removed the unsupported ~82% figure; kept the temporal-landmark finding."),
+    "Platonic Cueing / Power Posing": ("removed", "Hormone claims did not replicate reliably; replaced with the small self-reported confidence effect."),
+    "The Fundamental Need for Autonomy": ("qualified", "Corrected '2017 meta-analysis' to Deci, Koestner & Ryan (1999); softened autonomy primacy."),
+    "Time Affluence": ("verified", "Whillans et al. (2017, PNAS)."),
+    "The Spotlight of Comparison": ("qualified", "2018 UPenn experiment retained; sample and duration qualified."),
+    "The Emotional Contagion of Loneliness": ("qualified", "Removed the '15 cigarettes' comparison; Holt-Lunstad (2010) retained with association wording."),
+    "Attention Residue": ("qualified", "Leroy (2009) retained; removed the unsupported '20+ minutes' figure."),
+    "Self-Compassion Beats Self-Criticism": ("verified", "Breines & Chen (2012)."),
+    "The Effort Heuristic": ("verified", "Kruger et al. (2004)."),
+    "The Midpoint Motivation Spike": ("removed", "Removed the unverifiable 'Amit Kabeli & Amar' sushi study and 'fake landmarks' claim; replaced with qualified goal-pursuit wording."),
+    "Emotional Labeling (Affect Labeling)": ("verified", "Lieberman (2007)."),
+    "The Two-Minute Rule": ("qualified", "Cited Lally et al. (2010) only for consistency; the two-minute rule is labelled a coaching heuristic."),
+    "Revenge Bedtime Procrastination": ("qualified", "2020 Frontiers study retained with in-sample wording."),
+    "The Self-Serving Bias": ("verified", "Mezulis et al. (2004) meta-analysis."),
+    "Flow State": ("verified", "Csikszentmihalyi experience-sampling research."),
+    "The Ben Franklin Effect": ("verified", "Jecker & Landy (1969)."),
+    "Anxiety's Useful Secret": ("qualified", "Yerkes-Dodson relationship qualified; removed the vague '2019 review' claim."),
+    "Gratitude's Mechanics": ("verified", "Emmons & McCullough (2003), 10-week study."),
+    "The Contrast Effect": ("qualified", "Northcraft & Neale (1987) manipulated listing price in a real-estate appraisal task; this is an anchoring study used to illustrate relative judgment, not a direct contrast-effect experiment."),
+    "The IKEA Effect": ("verified", "Norton, Mochon & Ariely (2012)."),
+}
+
+# Explicit verification taxonomy. "verified" means the citation and claim were
+# checked against the published source; "qualified" means the wording was
+# limited to what the evidence supports; "removed" means an unsupported claim
+# was deleted. A novel statistic or study attribution that static patterns
+# cannot confirm is never called verified: it becomes
+# "needs_human_verification" and is rejected before acceptance.
+CLAIM_STATUS_VERIFIED = "verified"
+CLAIM_STATUS_QUALIFIED = "qualified"
+CLAIM_STATUS_REMOVED = "removed"
+CLAIM_STATUS_NEEDS_HUMAN = "needs_human_verification"
+CLAIM_STATUSES = (
+    CLAIM_STATUS_VERIFIED,
+    CLAIM_STATUS_QUALIFIED,
+    CLAIM_STATUS_REMOVED,
+    CLAIM_STATUS_NEEDS_HUMAN,
+)
+
+BANNED_CLAIM_PATTERNS = (
+    (r"\b57\s+(?:choices|tabs)\b", "invented 57-choice statistic"),
+    (r"\b56\s+others\b", "invented 56-others statistic"),
+    (r"\b99\s*%\s+of\s+people\b", "fabricated 99% statistic"),
+    (r"\b2017\s+meta-analysis\b", "misattributed 2017 Deci meta-analysis"),
+    (r"\bamit\s+kabeli\b", "unverifiable sushi-study citation"),
+    (r"\bsushi\s+diners\b", "unverifiable sushi-study claim"),
+    (r"\b40\s*%\s+better\s+recall\b", "unverified 40% sleep-recall figure"),
+    (r"\bdoubled\s+adherence\b", "fabricated habit-stacking statistic"),
+    (r"\b15\s+cigarettes\b", "unsupported loneliness equivalence"),
+    # The old pattern put \b after '%', where no word boundary can exist, so it
+    # never matched. Accept both '%' and 'percent'.
+    (r"\b82\s*(?:%|percent)[^.]*\bgym\b", "unsupported fresh-start figure"),
+)
+
+# Novel-claim detection. These patterns are deliberately narrow: they find
+# precise statistics and study attributions, then compare them with the audited
+# BANK entry. They do not attempt to prove a claim true.
+_PRECISE_STAT_PATTERNS = (
+    (re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)\s*(?:%|percent)(?=\W|$)", re.I),
+     "percent"),
+    (re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)\s*(?:x|times)\b", re.I),
+     "multiplier"),
+    # The lookbehind also excludes hex colours (#000000) and dimensions.
+    (re.compile(r"(?<![#\w.])(\d{1,3}(?:,\d{3})+)(?![\w.])"), "count"),
+    (re.compile(r"(?<![#\w.])(\d{3,})(?![\w.])"), "count"),
+)
+_AUTHOR_YEAR_PAREN = re.compile(
+    r"\b([A-Z][A-Za-z'\-]+(?:\s*(?:,|&|and)\s*[A-Z][A-Za-z'\-]+){0,3})"
+    r"\s*\(((?:19|20)\d{2})(?:[^)]*)\)")
+_AUTHOR_YEAR_ETAL = re.compile(
+    r"\b([A-Z][A-Za-z'\-]+)\s+et\s+al\.?,?\s*\(?\s*((?:19|20)\d{2})")
+_AUTHOR_YEAR_POSSESSIVE = re.compile(
+    r"\b([A-Z][A-Za-z'\-]+(?:\s*(?:,|&|and)\s*[A-Z][A-Za-z'\-]+){1,3})"
+    r"'s\s+((?:19|20)\d{2})")
+_STUDY_YEAR_AFTER = re.compile(
+    r"\b(?:study|studies|research|experiment|meta-analysis|review|trial)\b"
+    r"[^.!?]{0,80}?\b((?:19|20)\d{2})\b", re.I)
+_STUDY_YEAR_BEFORE = re.compile(
+    r"\b((?:19|20)\d{2})\b[^.!?]{0,80}?\b"
+    r"(?:study|studies|research|experiment|meta-analysis|review|trial)\b", re.I)
+
+
+class ClaimValidationError(ValueError):
+    """Raised when a package contains an unaudited or banned factual claim."""
+
+
+def _iter_strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _iter_strings(item)
+    elif isinstance(value, (list, tuple, set)):
+        for item in value:
+            yield from _iter_strings(item)
+
+
+# Novel-claim detection is limited to copy that can carry a factual claim.
+# Technical production notes (CapCut canvas size, bitrate, "30% volume") are
+# deliberately excluded so a specification is not mistaken for a statistic.
+_CLAIM_FIELDS = ("topic", "title", "titles", "hook", "truth", "mechanism",
+                 "description", "narration")
+
+
+def _iter_claim_strings(pkg):
+    for field in _CLAIM_FIELDS:
+        if field in pkg:
+            yield from _iter_strings(pkg.get(field))
+    for scene in pkg.get("scenes") or []:
+        if isinstance(scene, dict):
+            yield from _iter_strings(scene.get("overlay"))
+
+
+def _normalise_number(value):
+    number = float(value)
+    if number.is_integer():
+        return str(int(number))
+    return ("%.3f" % number).rstrip("0").rstrip(".")
+
+
+def _normalise_author(name):
+    parts = re.split(r"[^A-Za-z]+", str(name or ""))
+    stop = {"and", "et", "al"}
+    return tuple(sorted(part.lower() for part in parts
+                        if part and part.lower() not in stop))
+
+
+def _extract_claim_evidence(text):
+    """Extract precise stats, author-year pairs and study years from text."""
+    text = str(text or "")
+    stats, attributions, study_years = set(), set(), set()
+    for pattern, kind in _PRECISE_STAT_PATTERNS:
+        for match in pattern.finditer(text):
+            raw = match.group(1).replace(",", "")
+            try:
+                value = _normalise_number(raw)
+            except (TypeError, ValueError):
+                continue
+            if kind == "percent":
+                stats.add(value + "%")
+            elif kind == "multiplier":
+                stats.add(value + "x")
+            else:
+                # A bare 3-4 digit number is usually a year, not a statistic.
+                if 1900 <= int(float(raw)) <= 2099:
+                    continue
+                # Zero carries no evidential weight (and catches stray zeros).
+                if float(raw) == 0:
+                    continue
+                stats.add(value)
+    for pattern in (_AUTHOR_YEAR_PAREN, _AUTHOR_YEAR_ETAL,
+                    _AUTHOR_YEAR_POSSESSIVE):
+        for match in pattern.finditer(text):
+            author = _normalise_author(match.group(1))
+            if author:
+                attributions.add((author, match.group(2)))
+                # A cited year is also a study year for the same claim.
+                study_years.add(match.group(2))
+    for pattern in (_STUDY_YEAR_AFTER, _STUDY_YEAR_BEFORE):
+        for match in pattern.finditer(text):
+            study_years.add(match.group(1))
+    return {"stats": stats, "attributions": attributions,
+            "study_years": study_years}
+
+
+def audit_bank():
+    """Return a list of audit problems for the static BANK (empty is good)."""
+    issues = []
+    topics = {entry.get("topic") for entry in BANK}
+    for topic in sorted(t for t in topics if t):
+        if topic not in CLAIM_AUDIT:
+            issues.append("BANK topic is not audited: %s" % topic)
+    for topic, audit in CLAIM_AUDIT.items():
+        if topic not in topics:
+            issues.append("CLAIM_AUDIT names a missing BANK topic: %s" % topic)
+        if not isinstance(audit, (tuple, list)) or len(audit) != 2:
+            issues.append("CLAIM_AUDIT entry is malformed: %s" % topic)
+            continue
+        status, note = audit
+        if status not in CLAIM_STATUSES:
+            issues.append("CLAIM_AUDIT has an unknown status for %s: %s"
+                          % (topic, status))
+        if not str(note or "").strip():
+            issues.append("CLAIM_AUDIT has no note for %s" % topic)
+    for entry in BANK:
+        blob = "\n".join(_iter_strings(entry))
+        for pattern, label in BANNED_CLAIM_PATTERNS:
+            if re.search(pattern, blob, re.I):
+                issues.append("%s: %s" % (entry.get("topic"), label))
+    return issues
+
+
+def classify_claims(pkg):
+    """Classify a package without raising.
+
+    Returns the audited status plus any novel claims that static validation
+    cannot confirm. A package with novel claims is reported as
+    ``needs_human_verification`` even when the topic itself is audited.
+    """
+    topic = str(pkg.get("topic") or "").strip()
+    if not topic:
+        return {"topic": "", "status": CLAIM_STATUS_NEEDS_HUMAN,
+                "audit_status": None, "novel_claims": [],
+                "error": "package topic is missing or empty"}
+    audit = CLAIM_AUDIT.get(topic)
+    if not audit:
+        return {"topic": topic, "status": CLAIM_STATUS_NEEDS_HUMAN,
+                "audit_status": None, "novel_claims": [],
+                "error": "package topic is not in the claims audit"}
+    status, note = audit
+    if status not in CLAIM_STATUSES:
+        return {"topic": topic, "status": CLAIM_STATUS_NEEDS_HUMAN,
+                "audit_status": status, "novel_claims": [],
+                "error": "audit status is unknown: %s" % status}
+    entry = next((item for item in BANK if item.get("topic") == topic), None)
+    allowed = _extract_claim_evidence("\n".join(_iter_strings(entry or {})))
+    novel = []
+    for text in _iter_claim_strings(pkg):
+        found = _extract_claim_evidence(text)
+        for value in sorted(found["stats"] - allowed["stats"]):
+            novel.append({"kind": "precise_statistic", "value": value,
+                          "text": text[:160]})
+        for author, year in sorted(
+                found["attributions"] - allowed["attributions"]):
+            novel.append({"kind": "study_attribution",
+                          "value": "%s (%s)" % (" ".join(author), year),
+                          "text": text[:160]})
+        for year in sorted(found["study_years"] - allowed["study_years"]):
+            novel.append({"kind": "study_year", "value": year,
+                          "text": text[:160]})
+    effective = CLAIM_STATUS_NEEDS_HUMAN if novel else status
+    return {"topic": topic, "status": effective, "audit_status": status,
+            "note": note, "novel_claims": novel, "error": None}
+
+
+def validate_claims(pkg=None):
+    """Claims gate used before a package is written or accepted.
+
+    With no package, validates the static BANK. With a package, rejects a
+    missing/empty/unaudited topic, banned strings, and any precise statistic or
+    study attribution that is not supported by the audited BANK entry. Such a
+    novel claim is labelled ``needs_human_verification`` and is never accepted
+    as verified.
+    """
+    issues = audit_bank()
+    if issues:
+        raise ClaimValidationError("; ".join(issues))
+    if pkg is None:
+        return {"ok": True, "checked": 0, "bank_topics": len(CLAIM_AUDIT)}
+
+    topic = str(pkg.get("topic") or "").strip()
+    if not topic:
+        raise ClaimValidationError("package topic is missing or empty")
+    if topic not in CLAIM_AUDIT:
+        raise ClaimValidationError("package topic is not in the claims audit: %s"
+                                   % topic)
+    strings = list(_iter_strings(pkg))
+    for text in strings:
+        for pattern, label in BANNED_CLAIM_PATTERNS:
+            if re.search(pattern, text, re.I):
+                raise ClaimValidationError("%s in package text: %r"
+                                           % (label, text[:120]))
+    classification = classify_claims(pkg)
+    if classification["novel_claims"]:
+        details = "; ".join(
+            "%s %r" % (item["kind"], item["value"])
+            for item in classification["novel_claims"][:5])
+        raise ClaimValidationError(
+            "needs_human_verification: %d unsupported claim(s) that static "
+            "validation cannot confirm (%s). Human fact-check required."
+            % (len(classification["novel_claims"]), details))
+    return {
+        "ok": True,
+        "topic": topic,
+        "status": classification["status"],
+        "audit_status": classification["audit_status"],
+        "checked": len(strings),
+        "bank_topics": len(CLAIM_AUDIT),
+        "novel_claims": [],
+        "requires_human_verification": [],
+    }
+
+
 # Variant pools (picked deterministically per-day so output varies)
 # ---------------------------------------------------------------------------
 TITLE_PATTERNS = [
     "The {topic} Trick Your Brain Hides From You",
     "Why {topic} Controls Your Life (Without You Knowing)",
     "Psychologists Beg You To Understand {topic}",
-    "{topic}: The 60-Second Explanation That Changes Everything",
+    "{topic}: The Quick Explanation That Changes Everything",
     "This Is Why {topic} Feels Unstoppable",
     "Your Brain Uses {topic} Against You — Here's the Fix",
     "The Dark Truth About {topic}",
@@ -459,18 +780,28 @@ TITLE_PATTERNS = [
 ]
 
 HOOKS = [
-    "99% of people get this completely backwards.",
+    "Most people get this completely backwards.",
     "Your brain is doing this to you right now.",
-    "This explains everything about your last bad week.",
+    "This explains something about your last bad week.",
     "You were never taught this. You should have been.",
     "Watch this before you blame yourself again.",
-    "Psychologists have known this for 40 years.",
-    "This one diagram explains your whole mood.",
+    "Psychologists have studied this for decades.",
+    "There's a pattern behind your mood you haven't named.",
     "Once you see this, you can't unsee it.",
 ]
 
 SCENE_TIMES = [(0, 3), (3, 15), (15, 32), (32, 48), (48, 60)]
 SCENE_ROLES = ["HOOK", "SETUP", "MECHANISM", "PROOF / CONTRAST", "PAYOFF / CTA"]
+
+
+def _fixed_timing():
+    """Planned fixed 60s timing; narrator.py rewrites this after real speech."""
+    return {
+        "mode": "fixed",
+        "source": "generated",
+        "total_seconds": float(SCENE_TIMES[-1][1]),
+        "windows": [[float(start), float(end)] for start, end in SCENE_TIMES],
+    }
 
 MD_TAGS = [
     "psychology", "psychologyshorts", "mindforge", "brainscience", "mentalhealth",
@@ -1054,20 +1385,23 @@ def generate_package(date_str):
     ]
 
     description = (
-        f"{topic} — explained in 60 seconds.\n\n"
+        f"{topic} — a quick psychology explainer.\n\n"
         f"{entry['truth']}\n\n"
         f"What actually happens in your brain: {entry['mechanism']}\n\n"
         f"Try it today: {entry['action']}\n\n"
-        "Mindforge posts one 60-second psychology explainer every day. "
+        "Mindforge posts one short psychology explainer every day. "
         "Follow so tomorrow's video finds you.\n\n"
         f"{tag_str}\n\n"
         f"#{topic_slug} #shorts"
     )
 
+    timing = _fixed_timing()
     pkg = {
         "date": date_str,
         "channel": "Mindforge",
-        "format": "YouTube Short - 60s, 9:16, stickman animation",
+        "format": "YouTube Short - 9:16, stickman animation",
+        "duration_seconds": timing["total_seconds"],
+        "timing": timing,
         "topic": topic,
         "truth": entry["truth"],          # spoken narration source (Phase 2)
         "mechanism": entry["mechanism"],  # spoken narration source (Phase 2)
@@ -1095,6 +1429,8 @@ def generate_package(date_str):
         pkg["narration"] = narrator.build_narration(pkg)
     except Exception:
         pkg["narration"] = []
+    # Phase 6A: never accept a package carrying a banned or unaudited claim.
+    validate_claims(pkg)
     return pkg, {"topic_index": idx, "mode": mode, "hook_id": hook_id,
                  "source": source}
 
@@ -1337,6 +1673,13 @@ def run_for_date(date_str, force=False):
 
     pkg, meta = generate_package(date_str)
     pkg = try_llm_enhance(pkg)
+    # The LLM path can rewrite scenes/narration, so re-run the gate before the
+    # package is written. A violation aborts the day's output cleanly.
+    try:
+        validate_claims(pkg)
+    except ClaimValidationError as exc:
+        print(f"[error] claims validation failed: {exc}", file=sys.stderr)
+        return 1
 
     md_path = CONTENT_DIR / f"{date_str}.md"
     json_path = CONTENT_DIR / f"{date_str}.json"

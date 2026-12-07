@@ -168,6 +168,45 @@ class TestWindows(unittest.TestCase):
         with self.assertRaises(ValueError):
             narrator.parse_windows({"scenes": [{"time": "nope"}]})
 
+    def test_decimal_windows_parse(self):
+        pkg = {"scenes": [
+            {"time": "0:00 - 0:01.20"},
+            {"time": "0:01.20 - 0:02.50"},
+            {"time": "0:02.50 - 0:04"},
+        ]}
+        self.assertEqual(narrator.parse_windows(pkg),
+                         [(0.0, 1.2), (1.2, 2.5), (2.5, 4.0)])
+
+    def test_update_package_timing_keeps_metadata_in_sync(self):
+        pkg = {
+            "format": "YouTube Short - 9:16, stickman animation",
+            "duration_seconds": 60.0,
+            "scenes": [
+                {"role": str(i), "time": "0:00 - 0:03",
+                 "duration": "3s", "overlay": "x"}
+                for i in range(5)
+            ],
+        }
+        timing = {
+            "mode": "adaptive", "source": "narrator",
+            "total_seconds": 7.5,
+            "windows": [[0, 1.2], [1.2, 2.5], [2.5, 4.0],
+                        [4.0, 6.0], [6.0, 7.5]],
+            "speech_seconds": 6.0, "silence_seconds": 1.5,
+            "silence_ratio": 0.2, "longest_gap": 0.5,
+        }
+        narrator.update_package_timing(pkg, timing)
+        self.assertEqual(pkg["duration_seconds"], 7.5)
+        self.assertEqual(pkg["timing"]["mode"], "adaptive")
+        self.assertEqual(pkg["timing"]["total_seconds"], 7.5)
+        self.assertEqual(pkg["timing"]["windows"], timing["windows"])
+        self.assertIn("7.5s", pkg["format"])
+        self.assertEqual([list(w) for w in narrator.parse_windows(pkg)],
+                         timing["windows"])
+        for scene, (start, end) in zip(pkg["scenes"], timing["windows"]):
+            self.assertIn(":", scene["time"])
+            self.assertTrue(scene["duration"].endswith("s"))
+
 
 # ---------------------------------------------------------------------------
 # Audio: decoding, tempo, mixing
@@ -242,6 +281,33 @@ class TestAudioOffline(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             narrator.mix_track(files, win, self.tmp / "narr.wav")
 
+    def test_silence_analysis_measures_speech_and_gaps(self):
+        path = self.tmp / "gaps.wav"
+        # 1s tone, 2s silence, 1s tone, 3s silence.
+        samples = ([12000] * narrator.SAMPLE_RATE
+                   + [0] * (2 * narrator.SAMPLE_RATE)
+                   + [12000] * narrator.SAMPLE_RATE
+                   + [0] * (3 * narrator.SAMPLE_RATE))
+        with wave.open(str(path), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(narrator.SAMPLE_RATE)
+            w.writeframes(b"".join(struct.pack("<h", v) for v in samples))
+        result = narrator.analyze_wav_silence(path)
+        self.assertAlmostEqual(result["duration"], 7.0, delta=0.01)
+        self.assertAlmostEqual(result["speech_seconds"], 2.0, delta=0.05)
+        self.assertAlmostEqual(result["silence_seconds"], 5.0, delta=0.05)
+        self.assertGreater(result["silence_ratio"], 0.6)
+        self.assertGreaterEqual(result["longest_gap"], 2.9)
+        self.assertEqual(len(result["gaps"]), 2)
+
+    def test_mix_track_accepts_adaptive_total(self):
+        win = narrator.parse_windows(real_pkg())
+        files = [write_tone(self.tmp / f"a{i}.wav", 1.0) for i in range(1, 6)]
+        out = self.tmp / "adaptive.wav"
+        narrator.mix_track(files, win, out, total_seconds=12.5)
+        self.assertEqual(narrator.wav_duration(out), 12.5)
+
 
 # ---------------------------------------------------------------------------
 # Pipeline (fake engines - offline)
@@ -296,6 +362,122 @@ class TestPipeline(unittest.TestCase):
         pkg["narration"] = ["", "ok words here", "more words", "even more", "final one"]
         with self.assertRaises(RuntimeError):
             narrator.generate_voiceover(pkg, self.tmp, engine="fake")
+
+    def test_adaptive_timing_shortens_video_and_reports_no_dead_air(self):
+        def fake(text, voice, out_path, rate, **_):
+            write_tone(out_path, 1.5)
+            return "fake"
+        narrator.ENGINES["fake"] = fake
+        pkg = real_pkg()
+        path, report = narrator.generate_voiceover(
+            pkg, self.tmp, engine="fake", adaptive=True,
+            normalize=False)
+        self.assertLess(narrator.wav_duration(path), 60.0)
+        self.assertEqual(report["timing"]["mode"], "adaptive")
+        self.assertLess(report["silence"]["silence_ratio"], 0.35)
+        self.assertFalse([w for w in report["warnings"]
+                          if "excessive silence" in w])
+        self.assertTrue((self.tmp / "timing.json").exists())
+        self.assertTrue(report["voice_lock"]["locked"])
+        # Pacing must never be achieved by slowing speech down.
+        self.assertTrue(all(sc["tempo"] >= 1.0 for sc in report["scenes"]))
+        self.assertTrue(all(sc["tempo"] <= narrator.MAX_TEMPO
+                            for sc in report["scenes"]))
+        # Package metadata and timing.json must agree exactly.
+        disk = json.loads((self.tmp / "timing.json").read_text(encoding="utf-8"))
+        self.assertEqual(pkg["timing"], disk)
+        self.assertEqual(pkg["duration_seconds"], disk["total_seconds"])
+        self.assertAlmostEqual(pkg["duration_seconds"],
+                               narrator.wav_duration(path), delta=0.01)
+        self.assertEqual([list(w) for w in narrator.parse_windows(pkg)],
+                         disk["windows"])
+        self.assertIn("%.1fs" % disk["total_seconds"], pkg["format"])
+
+    def test_fixed_mode_reports_excessive_silence(self):
+        def fake(text, voice, out_path, rate, **_):
+            write_tone(out_path, 1.0)
+            return "fake"
+        narrator.ENGINES["fake"] = fake
+        path, report = narrator.generate_voiceover(
+            real_pkg(), self.tmp, engine="fake", adaptive=False,
+            normalize=False)
+        self.assertEqual(narrator.wav_duration(path), 60.0)
+        self.assertGreater(report["silence"]["silence_ratio"], 0.5)
+        warnings = " ".join(report["warnings"])
+        self.assertIn("excessive silence", warnings)
+        self.assertIn("silence:", warnings)
+
+    def test_auto_mode_never_switches_engine_mid_video(self):
+        calls = []
+
+        def edge_fail(*a, **k):
+            raise FakeEngineFailure("403 datacenter IP")
+
+        def gtts_ok(text, voice, out_path, rate, **_):
+            calls.append("gtts")
+            write_tone(out_path, 1.0)
+            return "gtts"
+
+        narrator.ENGINES["edge"] = edge_fail
+        narrator.ENGINES["gtts"] = gtts_ok
+        with self.assertRaises(RuntimeError):
+            narrator.synth_with_fallback(
+                "text", "en-US-AndrewNeural", self.tmp / "a.mp3",
+                engine="auto")
+        self.assertEqual(calls, [], "gTTS must not replace a failed Edge voice")
+
+    def test_generate_voiceover_rejects_mixed_engines(self):
+        seen = {"n": 0}
+
+        def fake(text, voice, out_path, rate, **_):
+            seen["n"] += 1
+            write_tone(out_path, 1.0)
+            return "engine_a" if seen["n"] == 1 else "engine_b"
+
+        narrator.ENGINES["fake"] = fake
+        with self.assertRaises(RuntimeError):
+            narrator.generate_voiceover(
+                real_pkg(), self.tmp, engine="fake", adaptive=False,
+                normalize=False)
+
+    def test_loudness_normalization_hits_target(self):
+        src = write_tone(self.tmp / "quiet.wav", 8.0, amp=1800)
+        dst = self.tmp / "loud.wav"
+        result = narrator.normalize_loudness(src, dst)
+        self.assertTrue(result["applied"])
+        post = narrator.measure_loudness(dst)
+        self.assertIsNotNone(post)
+        self.assertAlmostEqual(float(post["input_i"]), -14.0, delta=2.0)
+        self.assertLessEqual(float(post["input_tp"]), -0.8)
+
+    def test_true_peak_operating_target_has_safety_margin(self):
+        self.assertEqual(narrator.TRUE_PEAK_CEILING, -1.5)
+        self.assertLessEqual(narrator.TRUE_PEAK_TARGET,
+                             narrator.TRUE_PEAK_CEILING - 0.4)
+
+    def test_peak_safety_net_meets_true_peak_ceiling(self):
+        # A sparse full-scale spike has very low integrated loudness, so
+        # loudnorm raises the level hard. The safety net must still cap the
+        # measured true peak below the -1.5 dBTP ceiling.
+        src = self.tmp / "spike.wav"
+        with wave.open(str(src), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(narrator.SAMPLE_RATE)
+            frames = bytearray()
+            for i in range(int(8.0 * narrator.SAMPLE_RATE)):
+                value = 32767 if i % narrator.SAMPLE_RATE == 0 else 0
+                frames += struct.pack("<h", value)
+            w.writeframes(bytes(frames))
+        dst = self.tmp / "spike_out.wav"
+        result = narrator.normalize_loudness(src, dst)
+        self.assertTrue(result["applied"])
+        post = narrator.measure_loudness(dst)
+        self.assertIsNotNone(post)
+        self.assertLessEqual(float(post["input_tp"]),
+                             narrator.TRUE_PEAK_CEILING,
+                             result)
+        self.assertLessEqual(result["peak_trim_db"], 0.0)
 
 
 # ---------------------------------------------------------------------------

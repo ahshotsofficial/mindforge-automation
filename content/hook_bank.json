@@ -19,11 +19,10 @@
   "hooks": [
     {
       "id": "hk_legacy_01",
-      "text": "99% of people get this completely backwards.",
+      "text": "Most people get this completely backwards.",
       "category": "contrarian",
       "tags": [
-        "misconception",
-        "percentage"
+        "misconception"
       ],
       "used_count": 0,
       "used_dates": [],
@@ -59,7 +58,7 @@
     },
     {
       "id": "hk_legacy_03",
-      "text": "This explains everything about your last bad week.",
+      "text": "This explains something about your last bad week.",
       "category": "relatability",
       "tags": [
         "story",
@@ -118,7 +117,7 @@
     },
     {
       "id": "hk_legacy_06",
-      "text": "Psychologists have known this for 40 years.",
+      "text": "Psychologists have studied this for decades.",
       "category": "authority",
       "tags": [
         "research",
@@ -139,7 +138,7 @@
     },
     {
       "id": "hk_legacy_07",
-      "text": "This one diagram explains your whole mood.",
+      "text": "There's a pattern behind your mood you haven't named.",
       "category": "curiosity_gap",
       "tags": [
         "visual",
@@ -278,7 +277,7 @@
     },
     {
       "id": "hk_authority_14",
-      "text": "A 40-year-old experiment explains your evening.",
+      "text": "A classic experiment explains your evening.",
       "category": "authority",
       "tags": [
         "research",
