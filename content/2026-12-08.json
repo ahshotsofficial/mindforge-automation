@@ -1,0 +1,119 @@
+{
+  "date": "2026-12-08",
+  "channel": "Mindforge",
+  "format": "YouTube Short - 42.5s, 9:16, stickman animation",
+  "duration_seconds": 42.52,
+  "timing": {
+    "mode": "adaptive",
+    "source": "narrator",
+    "total_seconds": 42.52,
+    "windows": [
+      [
+        0.0,
+        2.95
+      ],
+      [
+        2.95,
+        8.71
+      ],
+      [
+        8.71,
+        24.5
+      ],
+      [
+        24.5,
+        35.61
+      ],
+      [
+        35.61,
+        42.52
+      ]
+    ],
+    "speech_seconds": 29.701,
+    "silence_seconds": 12.819,
+    "silence_ratio": 0.301,
+    "longest_gap": 1.13
+  },
+  "topic": "The Fundamental Need for Autonomy",
+  "truth": "Control over your own time and choices can matter more than money for sustained motivation.",
+  "mechanism": "Self-Determination Theory: autonomy, competence, and relatedness are basic psychological needs. Undermine autonomy and intrinsic motivation often suffers.",
+  "titles": [
+    "Your Brain Uses The Fundamental Need for Autonomy Against You — Here's the Fix",
+    "The Fundamental Need for Autonomy: The Quick Explanation That Changes Everything",
+    "What The Fundamental Need for Autonomy Actually Is (Most People Get It Wrong)"
+  ],
+  "title": "Your Brain Uses The Fundamental Need for Autonomy Against You — Here's the Fix",
+  "hook": "Most people get this completely backwards.",
+  "description": "The Fundamental Need for Autonomy — a quick psychology explainer.\n\nControl over your own time and choices can matter more than money for sustained motivation.\n\nWhat actually happens in your brain: Self-Determination Theory: autonomy, competence, and relatedness are basic psychological needs. Undermine autonomy and intrinsic motivation often suffers.\n\nTry it today: Feeling burnt out? It may not be the work. It may be that you have zero say in HOW you do it. Fix the second thing.\n\nMindforge posts one short psychology explainer every day. Follow so tomorrow's video finds you.\n\n#brainscience, #humanbehavior, #mentalhealth, #mindforge, #mindset, #neuroscience, #psychology, #psychologyfacts, #psychologyshorts, #selfimprovement, #thefundamentalneedforautonomy\n\n#thefundamentalneedforautonomy #shorts",
+  "tags": [
+    "brainscience",
+    "humanbehavior",
+    "mentalhealth",
+    "mindforge",
+    "mindset",
+    "neuroscience",
+    "psychology",
+    "psychologyfacts",
+    "psychologyshorts",
+    "selfimprovement",
+    "thefundamentalneedforautonomy"
+  ],
+  "hashtags": "#brainscience, #humanbehavior, #mentalhealth, #mindforge, #mindset, #neuroscience, #psychology, #psychologyfacts, #psychologyshorts, #selfimprovement, #thefundamentalneedforautonomy",
+  "scenes": [
+    {
+      "role": "HOOK",
+      "time": "0:00 - 0:02.95",
+      "duration": "2.95s",
+      "visual": "Stickman stares at viewer, blank face. A question mark pulses above his head. Black background, single white stick figure, thick lines.",
+      "overlay": "MOST PEOPLE GET THIS COMPLETELY BACKWARDS.",
+      "overlay_style": "Large bold, white, center screen. Pop-in animation at 0.2s."
+    },
+    {
+      "role": "SETUP",
+      "time": "0:02.95 - 0:08.71",
+      "duration": "5.76s",
+      "visual": "Stickman says/thinks the common belief. Show a speech bubble: 'Rewards are the best motivator.' Then a red X strikes through it. Stickman's expression changes to confusion.",
+      "overlay": "REWARDS ARE THE BEST MOTIVATOR.  ✗",
+      "overlay_style": "Speech-bubble style text, then red ✗ stamp over it at 0:08."
+    },
+    {
+      "role": "MECHANISM",
+      "time": "0:08.71 - 0:24.50",
+      "duration": "15.79s",
+      "visual": "Split screen: left stickman operates on 'auto' (gear icons spinning above head), right stickman 'sees the loop' (lightbulb). Simple line arrows connect them.",
+      "overlay": "Control over your own time and choices can\nmatter more than money for sustained motivation.",
+      "overlay_style": "Lower third, medium bold, white with thin black outline, appears at 0:16."
+    },
+    {
+      "role": "PROOF / CONTRAST",
+      "time": "0:24.50 - 0:35.61",
+      "duration": "11.11s",
+      "visual": "Stickman points at a simple chart/blackboard sketch on the wall (upward line or two contrasting bars). Keep drawing minimal: 2 shapes max.",
+      "overlay": "Deci, Koestner & Ryan's 1999 meta-analysis\nfound that tangible rewards can undermine\nintrinsic motivation for interesting tasks; the\neffect depends on how rewards are\nused.",
+      "overlay_style": "Side panel text (right of stickman), medium size, yellow highlight bar behind key words."
+    },
+    {
+      "role": "PAYOFF / CTA",
+      "time": "0:35.61 - 0:42.52",
+      "duration": "6.91s",
+      "visual": "Stickman performs the action (use a simple matching prop: phone, pen, shoe, bed). Then he turns to camera, slight nod. Channel name appears.",
+      "overlay": "Feeling burnt out? It may not be the\nwork. It may be that you have zero\nsay in HOW you do it. Fix the\nsecond thing.",
+      "overlay_style": "Center screen, bold, white. Then 'MINDFORGE' logo-text fades in bottom center at 0:55."
+    }
+  ],
+  "capcut_notes": [
+    "Canvas: 1080x1920 (9:16). Background: solid black (#000000).",
+    "Stick figure: white (#FFFFFF), round stroke caps, ~14px stroke, no face details except expression changes.",
+    "No voiceover, no music required — but a soft lo-fi loop under 30% volume is allowed.",
+    "One text style set: bold sans (Inter Black / Montserrat ExtraBold), white, 2-3px black outline.",
+    "Total text on screen never exceeds 2 blocks at once. Max ~12 words per overlay.",
+    "Export: 30fps, H.264, bitrate 12-16 Mbps, under 60 seconds for the Shorts feed."
+  ],
+  "narration": [
+    "Most people get this completely backwards.",
+    "You probably believe this: REWARDS ARE THE BEST MOTIVATOR. But that's not the full story.",
+    "Control over your own time and choices can matter more than money for sustained motivation. Here's what's happening: Self-Determination Theory: autonomy, competence, and relatedness are basic psychological needs. Undermine autonomy and intrinsic motivation often suffers.",
+    "Deci, Koestner & Ryan's 1999 meta-analysis found that tangible rewards can undermine intrinsic motivation for interesting tasks; the effect depends on how rewards are used.",
+    "Feeling burnt out? It may not be the work. It may be that you have zero say in HOW you do it. Fix the second thing."
+  ]
+}

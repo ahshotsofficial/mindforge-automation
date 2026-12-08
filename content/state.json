@@ -1,32 +1,33 @@
 {
   "used_topics": [
-    "Loss Aversion",
-    "Revenge Bedtime Procrastination",
-    "The Midpoint Motivation Spike",
-    "Decision Fatigue",
-    "Ego Depletion Myth",
-    "Self-Compassion Beats Self-Criticism",
-    "Hedonic Adaptation",
-    "The Emotional Contagion of Loneliness",
-    "Temptation Bundling",
-    "Fundamental Attribution Error",
-    "The Takeaway Effect",
-    "The Zeigarnik Effect",
-    "Spotlight Effect",
-    "The Spotlight of Comparison",
-    "Emotional Granularity",
-    "Egocentric Bias",
-    "Dopamine Detox",
-    "Anchoring",
-    "The IKEA Effect",
     "Gratitude's Mechanics",
+    "Self-Compassion Beats Self-Criticism",
+    "Ego Depletion Myth",
     "The Effort Heuristic",
-    "The Two-Minute Rule",
-    "The Ben Franklin Effect",
+    "Dopamine Detox",
+    "The Spotlight of Comparison",
+    "The Emotional Contagion of Loneliness",
     "Time Affluence",
-    "The Paradox of Choice",
     "Flow State",
-    "Anxiety's Useful Secret"
+    "The Two-Minute Rule",
+    "The Midpoint Motivation Spike",
+    "The Takeaway Effect",
+    "The Paradox of Choice",
+    "Anchoring",
+    "Loss Aversion",
+    "Emotional Granularity",
+    "Fundamental Attribution Error",
+    "The IKEA Effect",
+    "Hedonic Adaptation",
+    "Temptation Bundling",
+    "Anxiety's Useful Secret",
+    "The Fundamental Need for Autonomy",
+    "The Ben Franklin Effect",
+    "Egocentric Bias",
+    "Revenge Bedtime Procrastination",
+    "Decision Fatigue",
+    "The Zeigarnik Effect",
+    "Spotlight Effect"
   ],
   "history": [
     "2026-11-11",
@@ -55,7 +56,8 @@
     "2026-12-04",
     "2026-12-05",
     "2026-12-06",
-    "2026-12-07"
+    "2026-12-07",
+    "2026-12-08"
   ],
   "topics_by_date": {
     "2026-11-11": "Hedonic Adaptation",
@@ -84,6 +86,7 @@
     "2026-12-04": "Spotlight Effect",
     "2026-12-05": "The Spotlight of Comparison",
     "2026-12-06": "Ego Depletion Myth",
-    "2026-12-07": "The Emotional Contagion of Loneliness"
+    "2026-12-07": "The Emotional Contagion of Loneliness",
+    "2026-12-08": "The Fundamental Need for Autonomy"
   }
 }

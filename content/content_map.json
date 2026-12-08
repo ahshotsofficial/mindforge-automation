@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-07T07:29:30Z",
+  "updated_at": "2026-12-08T00:19:23Z",
   "channel": "Mindforge",
   "statuses": [
     "proven",
@@ -433,6 +433,23 @@
         "score": null
       },
       "last_generated": "2026-12-07"
+    },
+    "The Fundamental Need for Autonomy": {
+      "status": "made",
+      "dates": [
+        "2026-12-08"
+      ],
+      "video_ids": [],
+      "hook_ids": [
+        "hk_legacy_01"
+      ],
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
+      "last_generated": "2026-12-08"
     }
   },
   "date_index": {
@@ -548,6 +565,11 @@
     "2026-12-07": {
       "topic": "The Emotional Contagion of Loneliness",
       "hook_id": "hk_contrarian_09",
+      "source": "phase1"
+    },
+    "2026-12-08": {
+      "topic": "The Fundamental Need for Autonomy",
+      "hook_id": "hk_legacy_01",
       "source": "phase1"
     }
   }
