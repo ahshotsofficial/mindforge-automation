@@ -29,8 +29,8 @@
         42.52
       ]
     ],
-    "speech_seconds": 29.701,
-    "silence_seconds": 12.819,
+    "speech_seconds": 29.73,
+    "silence_seconds": 12.79,
     "silence_ratio": 0.301,
     "longest_gap": 1.13
   },
