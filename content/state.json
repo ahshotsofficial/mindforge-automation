@@ -1,33 +1,34 @@
 {
   "used_topics": [
+    "Fundamental Attribution Error",
     "Gratitude's Mechanics",
-    "Self-Compassion Beats Self-Criticism",
-    "Ego Depletion Myth",
-    "The Effort Heuristic",
-    "Dopamine Detox",
+    "The Ben Franklin Effect",
     "The Spotlight of Comparison",
+    "The Zeigarnik Effect",
+    "Anxiety's Useful Secret",
+    "Dopamine Detox",
+    "Emotional Granularity",
+    "Loss Aversion",
+    "The Two-Minute Rule",
+    "The Paradox of Choice",
+    "Egocentric Bias",
+    "Ego Depletion Myth",
+    "Attention Residue",
+    "Temptation Bundling",
+    "Self-Compassion Beats Self-Criticism",
+    "Decision Fatigue",
+    "The Effort Heuristic",
+    "The Takeaway Effect",
+    "Spotlight Effect",
+    "The Midpoint Motivation Spike",
+    "The IKEA Effect",
+    "Anchoring",
+    "Hedonic Adaptation",
     "The Emotional Contagion of Loneliness",
     "Time Affluence",
     "Flow State",
-    "The Two-Minute Rule",
-    "The Midpoint Motivation Spike",
-    "The Takeaway Effect",
-    "The Paradox of Choice",
-    "Anchoring",
-    "Loss Aversion",
-    "Emotional Granularity",
-    "Fundamental Attribution Error",
-    "The IKEA Effect",
-    "Hedonic Adaptation",
-    "Temptation Bundling",
-    "Anxiety's Useful Secret",
-    "The Fundamental Need for Autonomy",
-    "The Ben Franklin Effect",
-    "Egocentric Bias",
     "Revenge Bedtime Procrastination",
-    "Decision Fatigue",
-    "The Zeigarnik Effect",
-    "Spotlight Effect"
+    "The Fundamental Need for Autonomy"
   ],
   "history": [
     "2026-11-11",
@@ -57,7 +58,8 @@
     "2026-12-05",
     "2026-12-06",
     "2026-12-07",
-    "2026-12-08"
+    "2026-12-08",
+    "2026-12-09"
   ],
   "topics_by_date": {
     "2026-11-11": "Hedonic Adaptation",
@@ -87,6 +89,7 @@
     "2026-12-05": "The Spotlight of Comparison",
     "2026-12-06": "Ego Depletion Myth",
     "2026-12-07": "The Emotional Contagion of Loneliness",
-    "2026-12-08": "The Fundamental Need for Autonomy"
+    "2026-12-08": "The Fundamental Need for Autonomy",
+    "2026-12-09": "Attention Residue"
   }
 }
