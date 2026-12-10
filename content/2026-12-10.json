@@ -1,0 +1,119 @@
+{
+  "date": "2026-12-10",
+  "channel": "Mindforge",
+  "format": "YouTube Short - 37.8s, 9:16, stickman animation",
+  "duration_seconds": 37.76,
+  "timing": {
+    "mode": "adaptive",
+    "source": "narrator",
+    "total_seconds": 37.76,
+    "windows": [
+      [
+        0.0,
+        3.04
+      ],
+      [
+        3.04,
+        9.47
+      ],
+      [
+        9.47,
+        21.18
+      ],
+      [
+        21.18,
+        28.14
+      ],
+      [
+        28.14,
+        37.76
+      ]
+    ],
+    "speech_seconds": 24.847,
+    "silence_seconds": 12.913,
+    "silence_ratio": 0.342,
+    "longest_gap": 1.16
+  },
+  "topic": "The Peak-End Rule",
+  "truth": "You only remember 2 things: the emotional peak, and how it ended.",
+  "mechanism": "Your brain compresses hours into snapshots. A fine vacation with a bad ending gets stored as a bad vacation.",
+  "titles": [
+    "The Dark Truth About The Peak-End Rule",
+    "This Is Why The Peak-End Rule Feels Unstoppable",
+    "Your Brain Uses The Peak-End Rule Against You — Here's the Fix"
+  ],
+  "title": "The Dark Truth About The Peak-End Rule",
+  "hook": "This explains something about your last bad week.",
+  "description": "The Peak-End Rule — a quick psychology explainer.\n\nYou only remember 2 things: the emotional peak, and how it ended.\n\nWhat actually happens in your brain: Your brain compresses hours into snapshots. A fine vacation with a bad ending gets stored as a bad vacation.\n\nTry it today: Design your endings. Last 5 minutes of a date, a meeting, a day — that's the whole memory.\n\nMindforge posts one short psychology explainer every day. Follow so tomorrow's video finds you.\n\n#brainscience, #humanbehavior, #mentalhealth, #mindforge, #mindset, #neuroscience, #psychology, #psychologyfacts, #psychologyshorts, #selfimprovement, #thepeakendrule\n\n#thepeakendrule #shorts",
+  "tags": [
+    "brainscience",
+    "humanbehavior",
+    "mentalhealth",
+    "mindforge",
+    "mindset",
+    "neuroscience",
+    "psychology",
+    "psychologyfacts",
+    "psychologyshorts",
+    "selfimprovement",
+    "thepeakendrule"
+  ],
+  "hashtags": "#brainscience, #humanbehavior, #mentalhealth, #mindforge, #mindset, #neuroscience, #psychology, #psychologyfacts, #psychologyshorts, #selfimprovement, #thepeakendrule",
+  "scenes": [
+    {
+      "role": "HOOK",
+      "time": "0:00 - 0:03.04",
+      "duration": "3.04s",
+      "visual": "Stickman stares at viewer, blank face. A question mark pulses above his head. Black background, single white stick figure, thick lines.",
+      "overlay": "THIS EXPLAINS SOMETHING ABOUT YOUR LAST BAD WEEK.",
+      "overlay_style": "Large bold, white, center screen. Pop-in animation at 0.2s."
+    },
+    {
+      "role": "SETUP",
+      "time": "0:03.04 - 0:09.47",
+      "duration": "6.43s",
+      "visual": "Stickman says/thinks the common belief. Show a speech bubble: 'Your memory records experiences accurately.' Then a red X strikes through it. Stickman's expression changes to confusion.",
+      "overlay": "YOUR MEMORY RECORDS EXPERIENCES ACCURATELY.  ✗",
+      "overlay_style": "Speech-bubble style text, then red ✗ stamp over it at 0:08."
+    },
+    {
+      "role": "MECHANISM",
+      "time": "0:09.47 - 0:21.18",
+      "duration": "11.71s",
+      "visual": "Split screen: left stickman operates on 'auto' (gear icons spinning above head), right stickman 'sees the loop' (lightbulb). Simple line arrows connect them.",
+      "overlay": "You only remember 2 things: the emotional peak,\nand how it ended.",
+      "overlay_style": "Lower third, medium bold, white with thin black outline, appears at 0:16."
+    },
+    {
+      "role": "PROOF / CONTRAST",
+      "time": "0:21.18 - 0:28.14",
+      "duration": "6.96s",
+      "visual": "Stickman points at a simple chart/blackboard sketch on the wall (upward line or two contrasting bars). Keep drawing minimal: 2 shapes max.",
+      "overlay": "Kahneman's cold water experiment: people chose\nto repeat a LONGER unpleasant experience\nif it ended slightly warmer.",
+      "overlay_style": "Side panel text (right of stickman), medium size, yellow highlight bar behind key words."
+    },
+    {
+      "role": "PAYOFF / CTA",
+      "time": "0:28.14 - 0:37.76",
+      "duration": "9.62s",
+      "visual": "Stickman performs the action (use a simple matching prop: phone, pen, shoe, bed). Then he turns to camera, slight nod. Channel name appears.",
+      "overlay": "Design your endings. Last 5 minutes of a\ndate, a meeting, a day — that's the\nwhole memory.",
+      "overlay_style": "Center screen, bold, white. Then 'MINDFORGE' logo-text fades in bottom center at 0:55."
+    }
+  ],
+  "capcut_notes": [
+    "Canvas: 1080x1920 (9:16). Background: solid black (#000000).",
+    "Stick figure: white (#FFFFFF), round stroke caps, ~14px stroke, no face details except expression changes.",
+    "No voiceover, no music required — but a soft lo-fi loop under 30% volume is allowed.",
+    "One text style set: bold sans (Inter Black / Montserrat ExtraBold), white, 2-3px black outline.",
+    "Total text on screen never exceeds 2 blocks at once. Max ~12 words per overlay.",
+    "Export: 30fps, H.264, bitrate 12-16 Mbps, under 60 seconds for the Shorts feed."
+  ],
+  "narration": [
+    "This explains something about your last bad week.",
+    "You probably believe this: YOUR MEMORY RECORDS EXPERIENCES ACCURATELY. But that's not the full story.",
+    "You only remember 2 things: the emotional peak, and how it ended. Here's what's happening: Your brain compresses hours into snapshots. A fine vacation with a bad ending gets stored as a bad vacation.",
+    "Kahneman's cold water experiment: people chose to repeat a LONGER unpleasant experience if it ended slightly warmer.",
+    "Design your endings. Last 5 minutes of a date, a meeting, a day, that's the whole memory. That's your Mindforge move for today. Follow for tomorrow's."
+  ]
+}

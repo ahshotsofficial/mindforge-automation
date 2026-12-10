@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-09T07:40:20Z",
+  "updated_at": "2026-12-10T07:49:22Z",
   "channel": "Mindforge",
   "statuses": [
     "proven",
@@ -467,6 +467,23 @@
         "score": null
       },
       "last_generated": "2026-12-09"
+    },
+    "The Peak-End Rule": {
+      "status": "made",
+      "dates": [
+        "2026-12-10"
+      ],
+      "video_ids": [],
+      "hook_ids": [
+        "hk_legacy_03"
+      ],
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
+      "last_generated": "2026-12-10"
     }
   },
   "date_index": {
@@ -592,6 +609,11 @@
     "2026-12-09": {
       "topic": "Attention Residue",
       "hook_id": "hk_authority_14",
+      "source": "phase1"
+    },
+    "2026-12-10": {
+      "topic": "The Peak-End Rule",
+      "hook_id": "hk_legacy_03",
       "source": "phase1"
     }
   }

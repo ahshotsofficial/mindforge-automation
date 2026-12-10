@@ -1,34 +1,35 @@
 {
   "used_topics": [
-    "Fundamental Attribution Error",
-    "Gratitude's Mechanics",
-    "The Ben Franklin Effect",
-    "The Spotlight of Comparison",
-    "The Zeigarnik Effect",
-    "Anxiety's Useful Secret",
+    "The IKEA Effect",
     "Dopamine Detox",
-    "Emotional Granularity",
-    "Loss Aversion",
-    "The Two-Minute Rule",
+    "The Ben Franklin Effect",
     "The Paradox of Choice",
-    "Egocentric Bias",
+    "Hedonic Adaptation",
     "Ego Depletion Myth",
-    "Attention Residue",
-    "Temptation Bundling",
-    "Self-Compassion Beats Self-Criticism",
+    "Flow State",
     "Decision Fatigue",
+    "The Fundamental Need for Autonomy",
+    "Egocentric Bias",
+    "The Two-Minute Rule",
+    "Gratitude's Mechanics",
+    "Anchoring",
+    "The Midpoint Motivation Spike",
+    "The Peak-End Rule",
+    "Spotlight Effect",
+    "The Zeigarnik Effect",
+    "Time Affluence",
+    "Anxiety's Useful Secret",
+    "Loss Aversion",
+    "Fundamental Attribution Error",
+    "Attention Residue",
+    "Self-Compassion Beats Self-Criticism",
+    "The Spotlight of Comparison",
+    "Revenge Bedtime Procrastination",
+    "Temptation Bundling",
     "The Effort Heuristic",
     "The Takeaway Effect",
-    "Spotlight Effect",
-    "The Midpoint Motivation Spike",
-    "The IKEA Effect",
-    "Anchoring",
-    "Hedonic Adaptation",
-    "The Emotional Contagion of Loneliness",
-    "Time Affluence",
-    "Flow State",
-    "Revenge Bedtime Procrastination",
-    "The Fundamental Need for Autonomy"
+    "Emotional Granularity",
+    "The Emotional Contagion of Loneliness"
   ],
   "history": [
     "2026-11-11",
@@ -59,7 +60,8 @@
     "2026-12-06",
     "2026-12-07",
     "2026-12-08",
-    "2026-12-09"
+    "2026-12-09",
+    "2026-12-10"
   ],
   "topics_by_date": {
     "2026-11-11": "Hedonic Adaptation",
@@ -90,6 +92,7 @@
     "2026-12-06": "Ego Depletion Myth",
     "2026-12-07": "The Emotional Contagion of Loneliness",
     "2026-12-08": "The Fundamental Need for Autonomy",
-    "2026-12-09": "Attention Residue"
+    "2026-12-09": "Attention Residue",
+    "2026-12-10": "The Peak-End Rule"
   }
 }

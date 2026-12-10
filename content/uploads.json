@@ -90,6 +90,13 @@
       "title": "The Dark Truth About Attention Residue",
       "privacy": "private",
       "uploaded_at_utc": "2026-12-09T07:41:07Z"
+    },
+    "2026-12-10": {
+      "video_id": "zznVXItsLb8",
+      "url": "https://www.youtube.com/watch?v=zznVXItsLb8",
+      "title": "The Dark Truth About The Peak-End Rule",
+      "privacy": "private",
+      "uploaded_at_utc": "2026-12-10T07:50:20Z"
     }
   },
   "_note": "Upload ledger: video ids only - credentials are never stored in this file."
