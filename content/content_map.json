@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-10T07:49:22Z",
+  "updated_at": "2026-12-11T23:04:57Z",
   "channel": "Mindforge",
   "statuses": [
     "proven",
@@ -484,6 +484,23 @@
         "score": null
       },
       "last_generated": "2026-12-10"
+    },
+    "Cognitive Dissonance": {
+      "status": "made",
+      "dates": [
+        "2026-12-11"
+      ],
+      "video_ids": [],
+      "hook_ids": [
+        "hk_curiosity_10"
+      ],
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
+      "last_generated": "2026-12-11"
     }
   },
   "date_index": {
@@ -614,6 +631,11 @@
     "2026-12-10": {
       "topic": "The Peak-End Rule",
       "hook_id": "hk_legacy_03",
+      "source": "phase1"
+    },
+    "2026-12-11": {
+      "topic": "Cognitive Dissonance",
+      "hook_id": "hk_curiosity_10",
       "source": "phase1"
     }
   }
