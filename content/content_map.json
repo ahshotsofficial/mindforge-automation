@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-11T23:04:57Z",
+  "updated_at": "2026-12-12T21:51:49Z",
   "channel": "Mindforge",
   "statuses": [
     "proven",
@@ -501,6 +501,23 @@
         "score": null
       },
       "last_generated": "2026-12-11"
+    },
+    "Sleep & Memory Consolidation": {
+      "status": "made",
+      "dates": [
+        "2026-12-12"
+      ],
+      "video_ids": [],
+      "hook_ids": [
+        "hk_pattern_15"
+      ],
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
+      "last_generated": "2026-12-12"
     }
   },
   "date_index": {
@@ -636,6 +653,11 @@
     "2026-12-11": {
       "topic": "Cognitive Dissonance",
       "hook_id": "hk_curiosity_10",
+      "source": "phase1"
+    },
+    "2026-12-12": {
+      "topic": "Sleep & Memory Consolidation",
+      "hook_id": "hk_pattern_15",
       "source": "phase1"
     }
   }
