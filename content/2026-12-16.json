@@ -29,9 +29,9 @@
         38.94
       ]
     ],
-    "speech_seconds": 26.19,
-    "silence_seconds": 12.75,
-    "silence_ratio": 0.327,
+    "speech_seconds": 26.183,
+    "silence_seconds": 12.757,
+    "silence_ratio": 0.328,
     "longest_gap": 1.47
   },
   "topic": "The Progress Principle",
