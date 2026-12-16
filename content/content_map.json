@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-15T01:04:29Z",
+  "updated_at": "2026-12-16T02:04:46Z",
   "channel": "Mindforge",
   "statuses": [
     "proven",
@@ -535,6 +535,23 @@
         "score": null
       },
       "last_generated": "2026-12-15"
+    },
+    "The Progress Principle": {
+      "status": "made",
+      "dates": [
+        "2026-12-16"
+      ],
+      "video_ids": [],
+      "hook_ids": [
+        "hk_legacy_04"
+      ],
+      "scores": {
+        "views": null,
+        "median_ratio": null,
+        "retention": null,
+        "score": null
+      },
+      "last_generated": "2026-12-16"
     }
   },
   "date_index": {
@@ -680,6 +697,11 @@
     "2026-12-15": {
       "topic": "The Dunning-Kruger Effect",
       "hook_id": "hk_stakes_13",
+      "source": "phase1"
+    },
+    "2026-12-16": {
+      "topic": "The Progress Principle",
+      "hook_id": "hk_legacy_04",
       "source": "phase1"
     }
   }
