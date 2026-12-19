@@ -1,0 +1,119 @@
+{
+  "date": "2026-12-19",
+  "channel": "Mindforge",
+  "format": "YouTube Short - 37.3s, 9:16, stickman animation",
+  "duration_seconds": 37.31,
+  "timing": {
+    "mode": "adaptive",
+    "source": "narrator",
+    "total_seconds": 37.31,
+    "windows": [
+      [
+        0.0,
+        2.56
+      ],
+      [
+        2.56,
+        7.53
+      ],
+      [
+        7.53,
+        19.43
+      ],
+      [
+        19.43,
+        27.47
+      ],
+      [
+        27.47,
+        37.31
+      ]
+    ],
+    "speech_seconds": 24.517,
+    "silence_seconds": 12.793,
+    "silence_ratio": 0.343,
+    "longest_gap": 1.12
+  },
+  "topic": "The Mere Exposure Effect",
+  "truth": "You like what's FAMILIAR. Familiarity itself gets mistaken for goodness.",
+  "mechanism": "Your brain reads easy-processing as safe, and safe as good. Repetition literally manufactures liking.",
+  "titles": [
+    "What The Mere Exposure Effect Actually Is (Most People Get It Wrong)",
+    "The Mere Exposure Effect Trick Your Brain Hides From You",
+    "This Is Why The Mere Exposure Effect Feels Unstoppable"
+  ],
+  "title": "What The Mere Exposure Effect Actually Is (Most People Get It Wrong)",
+  "hook": "There's a name for what you felt yesterday.",
+  "description": "The Mere Exposure Effect — a quick psychology explainer.\n\nYou like what's FAMILIAR. Familiarity itself gets mistaken for goodness.\n\nWhat actually happens in your brain: Your brain reads easy-processing as safe, and safe as good. Repetition literally manufactures liking.\n\nTry it today: Advertisers know this. Ask yourself: do I love this brand, or have I just seen it 400 times?\n\nMindforge posts one short psychology explainer every day. Follow so tomorrow's video finds you.\n\n#brainscience, #humanbehavior, #mentalhealth, #mindforge, #mindset, #neuroscience, #psychology, #psychologyfacts, #psychologyshorts, #selfimprovement, #themereexposureeffect\n\n#themereexposureeffect #shorts",
+  "tags": [
+    "brainscience",
+    "humanbehavior",
+    "mentalhealth",
+    "mindforge",
+    "mindset",
+    "neuroscience",
+    "psychology",
+    "psychologyfacts",
+    "psychologyshorts",
+    "selfimprovement",
+    "themereexposureeffect"
+  ],
+  "hashtags": "#brainscience, #humanbehavior, #mentalhealth, #mindforge, #mindset, #neuroscience, #psychology, #psychologyfacts, #psychologyshorts, #selfimprovement, #themereexposureeffect",
+  "scenes": [
+    {
+      "role": "HOOK",
+      "time": "0:00 - 0:02.56",
+      "duration": "2.56s",
+      "visual": "Stickman stares at viewer, blank face. A question mark pulses above his head. Black background, single white stick figure, thick lines.",
+      "overlay": "THERE'S A NAME FOR WHAT YOU FELT YESTERDAY.",
+      "overlay_style": "Large bold, white, center screen. Pop-in animation at 0.2s."
+    },
+    {
+      "role": "SETUP",
+      "time": "0:02.56 - 0:07.53",
+      "duration": "4.97s",
+      "visual": "Stickman says/thinks the common belief. Show a speech bubble: 'You like what's good.' Then a red X strikes through it. Stickman's expression changes to confusion.",
+      "overlay": "YOU LIKE WHAT'S GOOD.  ✗",
+      "overlay_style": "Speech-bubble style text, then red ✗ stamp over it at 0:08."
+    },
+    {
+      "role": "MECHANISM",
+      "time": "0:07.53 - 0:19.43",
+      "duration": "11.90s",
+      "visual": "Split screen: left stickman operates on 'auto' (gear icons spinning above head), right stickman 'sees the loop' (lightbulb). Simple line arrows connect them.",
+      "overlay": "You like what's FAMILIAR. Familiarity itself gets mistaken\nfor goodness.",
+      "overlay_style": "Lower third, medium bold, white with thin black outline, appears at 0:16."
+    },
+    {
+      "role": "PROOF / CONTRAST",
+      "time": "0:19.43 - 0:27.47",
+      "duration": "8.04s",
+      "visual": "Stickman points at a simple chart/blackboard sketch on the wall (upward line or two contrasting bars). Keep drawing minimal: 2 shapes max.",
+      "overlay": "Zajonc (1968): repeating random shapes and\nnonsense words to people made them\nrate the meaningless items more positively.",
+      "overlay_style": "Side panel text (right of stickman), medium size, yellow highlight bar behind key words."
+    },
+    {
+      "role": "PAYOFF / CTA",
+      "time": "0:27.47 - 0:37.31",
+      "duration": "9.84s",
+      "visual": "Stickman performs the action (use a simple matching prop: phone, pen, shoe, bed). Then he turns to camera, slight nod. Channel name appears.",
+      "overlay": "Advertisers know this. Ask yourself: do I love\nthis brand, or have I just seen it\n400 times?",
+      "overlay_style": "Center screen, bold, white. Then 'MINDFORGE' logo-text fades in bottom center at 0:55."
+    }
+  ],
+  "capcut_notes": [
+    "Canvas: 1080x1920 (9:16). Background: solid black (#000000).",
+    "Stick figure: white (#FFFFFF), round stroke caps, ~14px stroke, no face details except expression changes.",
+    "No voiceover, no music required — but a soft lo-fi loop under 30% volume is allowed.",
+    "One text style set: bold sans (Inter Black / Montserrat ExtraBold), white, 2-3px black outline.",
+    "Total text on screen never exceeds 2 blocks at once. Max ~12 words per overlay.",
+    "Export: 30fps, H.264, bitrate 12-16 Mbps, under 60 seconds for the Shorts feed."
+  ],
+  "narration": [
+    "There's a name for what you felt yesterday.",
+    "You probably believe this: YOU LIKE WHAT'S GOOD. But that's not the full story.",
+    "You like what's FAMILIAR. Familiarity itself gets mistaken for goodness. Here's what's happening: Your brain reads easy-processing as safe, and safe as good. Repetition literally manufactures liking.",
+    "Zajonc in 1968, repeating random shapes and nonsense words to people made them rate the meaningless items more positively.",
+    "Advertisers know this. Ask yourself: do I love this brand, or have I just seen it 400 times? That's your Mindforge move for today. Follow for tomorrow's."
+  ]
+}

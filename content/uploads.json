@@ -132,6 +132,13 @@
       "title": "This Is Why The Fresh Start Effect Feels Unstoppable",
       "privacy": "private",
       "uploaded_at_utc": "2026-12-18T12:18:19Z"
+    },
+    "2026-12-19": {
+      "video_id": "LFLKGua5L9g",
+      "url": "https://www.youtube.com/watch?v=LFLKGua5L9g",
+      "title": "What The Mere Exposure Effect Actually Is (Most People Get It Wrong)",
+      "privacy": "private",
+      "uploaded_at_utc": "2026-12-19T11:43:50Z"
     }
   },
   "_note": "Upload ledger: video ids only - credentials are never stored in this file."
